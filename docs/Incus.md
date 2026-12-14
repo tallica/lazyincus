@@ -59,21 +59,15 @@ inferred.
   rather than a field, and every refresh builds its `Instance`s with a
   client of their own. `P` (`switchProjectMenu` in
   `pkg/tui/scope.go`) scopes to a single project.
-- **Clients**: the client's `UseProject` copies its `skipEvents` without
-  the lock that `getEvents` writes it under, and `getEvents` runs at every
-  event listener's connect: the stream's, reconnects included, and the
-  early listener an operation-creating call opens on whichever client it's
-  made on (`queryOperation`, in `client/incus.go`). So `UseProject` is only
-  called on `IncusCommand.base`, the connection's own client, which makes
-  no requests at all; every other client, the session's and the stream's
-  included, is made from it. The stream has one of its own, so its
-  reconnects write to nothing that's copied. What that can't reach is in
-  the client: `queryOperation` reads `skipEvents` unlocked too, so two
-  operations started at once on one client still race each other. Top's
-  polls are the ones that overlap, so `Instance.exec` runs one at a time
-  per client (`execLocks`). Upstream fixed both reads in
-  [lxc/incus#4336](https://github.com/lxc/incus/pull/4336), after 7.6;
-  once the client is on a release with it, `execLocks` can go.
+- **Clients**: up to the v7.6.0 client, `UseProject` and
+  `queryOperation` (`client/incus.go`) read `skipEvents` without the lock
+  that `getEvents` writes it under at every event listener's connect, so
+  a client copied while another listened, or two operations started at
+  once on one client, raced. The v7.7.0 client locks both reads
+  ([lxc/incus#4336](https://github.com/lxc/incus/pull/4336)). From before
+  that fix, `UseProject` is called only on `IncusCommand.base`, the
+  connection's own client, which makes no requests at all; every other
+  client, the session's and the stream's included, is made from it.
 - **All projects**: the default, and "all projects" in that menu returns
   to it. Lists every project at once through the `*AllProjects` endpoints.
   Each item then carries its own project-scoped client (`clientFor`), so
