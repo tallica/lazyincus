@@ -14,13 +14,22 @@ import (
 	"github.com/tallica/lazyincus/pkg/commands"
 )
 
-// failureWatch: see docs/Panels.md, "Services"; note runs on a listener's goroutine.
+// failureWatches are the watched runs' failure watches; note runs on a listener's goroutine.
+type failureWatches struct {
+	mutex   sync.Mutex
+	watches []*failureWatch
+}
+
+// failureWatch: see docs/Panels.md, "Services"; one run's, in project on remote, every project's for "".
 type failureWatch struct {
-	mutex    sync.Mutex
-	watching bool
-	project  string
-	kept     []daemonFailure
-	heard    chan struct{}
+	from    *failureWatches
+	remote  string
+	project string
+	heard   chan struct{}
+
+	mutex   sync.Mutex
+	stopped bool
+	kept    []daemonFailure
 }
 
 type daemonFailure struct {
@@ -34,25 +43,50 @@ const failureGrace = 200 * time.Millisecond
 // failureWaitLimit: something failing over and over in the project would never let the wait end.
 const failureWaitLimit = time.Second
 
-func (f *failureWatch) watch(project string) {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
+// watch starts a run's watch, which hears what note is given for remote until it stops.
+func (w *failureWatches) watch(remote, project string) *failureWatch {
+	watch := &failureWatch{from: w, remote: remote, project: project, heard: make(chan struct{}, 1)}
 
-	f.watching, f.project, f.kept, f.heard = true, project, nil, make(chan struct{}, 1)
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+
+	w.watches = append(w.watches, watch)
+
+	return watch
+}
+
+// note hands an event from remote's stream to each watch on remote.
+func (w *failureWatches) note(remote string, event commands.Event) {
+	w.mutex.Lock()
+	watches := slices.Clone(w.watches)
+	w.mutex.Unlock()
+
+	for _, watch := range watches {
+		if watch.remote == remote {
+			watch.note(event)
+		}
+	}
+}
+
+func (w *failureWatches) drop(watch *failureWatch) {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+
+	w.watches = slices.DeleteFunc(w.watches, func(other *failureWatch) bool { return other == watch })
 }
 
 // stop ends the watch, waiting grace for a failure and again after each, up to failureWaitLimit.
 func (f *failureWatch) stop(grace time.Duration) []daemonFailure {
 	f.mutex.Lock()
-	watching, heard := f.watching, f.heard
+	stopped := f.stopped
 	f.mutex.Unlock()
 
-	if watching && grace > 0 {
+	if !stopped && grace > 0 {
 		limit := time.After(failureWaitLimit)
 
 		for waiting := true; waiting; {
 			select {
-			case <-heard:
+			case <-f.heard:
 			case <-time.After(grace):
 				waiting = false
 			case <-limit:
@@ -61,11 +95,13 @@ func (f *failureWatch) stop(grace time.Duration) []daemonFailure {
 		}
 	}
 
+	f.from.drop(f)
+
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
 	kept := f.kept
-	f.watching, f.project, f.kept, f.heard = false, "", nil, nil
+	f.stopped, f.kept = true, nil
 
 	return kept
 }
@@ -79,7 +115,7 @@ func (f *failureWatch) note(event commands.Event) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
-	if !f.watching || (f.project != "" && event.Project != f.project) {
+	if f.stopped || (f.project != "" && event.Project != f.project) {
 		return
 	}
 
@@ -158,11 +194,10 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, then func(fail
 		// A remote not connected yet goes unwatched rather than hold the verb up.
 		command, _ = m.commandFor(remote)
 	} else {
-		covered = m.eventsCover(project)
+		remote, covered = m.incus.RemoteName(), m.eventsCover(project)
 	}
 
-	watch := m.failures
-	watch.watch(project)
+	watch := m.failures.watch(remote, project)
 
 	var failures []daemonFailure
 

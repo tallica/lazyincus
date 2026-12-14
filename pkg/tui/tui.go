@@ -149,7 +149,7 @@ type Model struct {
 	// openFile opens a path with the OS; tests stand in for it.
 	openFile func(command, filename string) error
 	// failures synchronises itself: the event listeners note into it.
-	failures *failureWatch
+	failures *failureWatches
 	// after stands in for tea.Tick in tests.
 	after func(time.Duration, tea.Msg) tea.Cmd
 }
@@ -170,7 +170,7 @@ func NewModel(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i
 		showStopped:      true,
 		filter:           filter{input: newEditorInput()},
 		inbox:            make(chan tea.Msg, inboxSize),
-		failures:         &failureWatch{},
+		failures:         &failureWatches{},
 		cancelMain:       func() {},
 		streamEvents:     true,
 		runIncus:         osCommand.RunExecutableWithOutput,

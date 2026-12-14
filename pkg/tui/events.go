@@ -178,7 +178,7 @@ func (m *Model) listen() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.events.cancel = cancel
 
-	incus, inbox, failures := m.incus, m.inbox, m.failures
+	incus, remote, inbox, failures := m.incus, m.incus.RemoteName(), m.inbox, m.failures
 	send := func(msg tea.Msg) {
 		select {
 		case inbox <- msg:
@@ -190,7 +190,7 @@ func (m *Model) listen() tea.Cmd {
 		opened := time.Now()
 		err := incus.ListenForEvents(ctx, eventTypes, func() { send(eventsOpenedMsg{stream}) }, func(event commands.Event) {
 			// Before the inbox: while a verb has the terminal, Update isn't running.
-			failures.note(event)
+			failures.note(remote, event)
 			send(eventMsg{stream, event})
 		})
 		send(eventsClosedMsg{stream, err, time.Since(opened)})
