@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - On Incus 6.0, which can't run OCI images, Stacks and Services are hidden and the footer says `no OCI, no stacks`.
+- Built against the Incus 7.7 client (v7.7.0).
 
 ### Fixed
 - A network's Leases tab keeps each host on one line: IPv6 moves to the last column, cut at the panel's edge rather than wrapped.
