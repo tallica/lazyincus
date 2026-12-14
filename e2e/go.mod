@@ -1,6 +1,6 @@
 module github.com/tallica/lazyincus/e2e
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/lxc/incus/v7 v7.6.0
