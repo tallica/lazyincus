@@ -208,7 +208,7 @@ func GetDefaultConfig() UserConfig {
 			ScrollPastBottom:        false,
 			IgnoreMouseEvents:       false,
 			ReturnImmediately:       false,
-			CommandOutput:           "terminal",
+			CommandOutput:           "dock",
 			ExpandFocusedSidePanel:  false,
 			ShowAllSnapshots:        false,
 			CollapseStacksElsewhere: true,

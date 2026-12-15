@@ -41,6 +41,8 @@ func newTestModel(tb testing.TB, opts options) *Model {
 	tb.Helper()
 
 	userConfig := config.GetDefaultConfig()
+	// Most tests read the terminal seam; dockConfig opts in to the dock.
+	userConfig.Gui.CommandOutput = "terminal"
 	if opts.configure != nil {
 		opts.configure(&userConfig)
 	}

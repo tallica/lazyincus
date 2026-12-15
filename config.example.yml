@@ -44,9 +44,9 @@ gui:
   # subprocess (e.g. incus exec) finishes on the terminal.
   returnImmediately: false
 
-  # Where the compose and backup verbs run: "terminal", or "dock", a pane
-  # under the main panel that keeps lazyincus usable meanwhile.
-  commandOutput: "terminal"
+  # Where the compose and backup verbs run: "dock", a pane under the main
+  # panel that keeps lazyincus usable meanwhile, or "terminal".
+  commandOutput: "dock"
 
   # Start with the focused side panel given the space the others aren't
   # using, instead of splitting the side column evenly between all of them.

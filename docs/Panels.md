@@ -59,12 +59,13 @@ dock](#the-command-dock)'s `/` searches its tab on show.
 
 ## The command dock
 
-With `gui.commandOutput: dock` ([Config.md](Config.md#gui)), the compose
-and backup verbs, `G`'s recreate included, run in a pane under the main
-panel instead of taking the terminal, so lazyincus stays usable while they
-do, and so does `M`, which follows the logs, and a typed `;` line whose
+By default (`gui.commandOutput: dock`, [Config.md](Config.md#gui)), the
+compose and backup verbs, `G`'s recreate included, run in a pane under the
+main panel instead of taking the terminal, so lazyincus stays usable while
+they do, and so does `M`, which follows the logs, and a typed `;` line whose
 verb is known to end on its own ([Typed commands](#typed-commands)).
-Typed `:` lines, shells and editors still take the terminal.
+Typed `:` lines, shells and editors still take the terminal, and
+`gui.commandOutput: terminal` sends everything there.
 
 Each run is a tab, titled with its verb and target as it started - `up ·
 shop`, with `@remote` for a stack on another remote than the session's -
@@ -147,7 +148,7 @@ compose verbs are, down to the Error popup when one fails on the daemon
 cursor before it: most verbs take the service last, and the few that
 don't - `config` - lose it to a delete.
 
-With `gui.commandOutput: dock`, a `;` line runs in [the
+In the default dock mode, a `;` line runs in [the
 dock](#the-command-dock), titled as typed, when its verb ends on its own
 and asks nothing: `ps`, `list`, `config`, `version`, `start`, `stop`,
 `restart`, `kill`, `pause`, `unpause`, `down`, `pull`, `build`, `logs`,
@@ -507,8 +508,9 @@ verb runs - on another remote, if lazyincus is connected to it by then.
 `logs` and `exec` are excepted, by key or typed: they can run until
 interrupted, so a failure meanwhile is some other client's. A failure that
 never reached the daemon - `up` waiting on ic-healthd - leaves only the
-terminal's account, unless `gui.returnImmediately` skips the prompt that
-keeps it on screen: then the popup names the command and how it exited.
+account in its dock tab, with `✗ exit N`. On the terminal it's that
+account alone, unless `gui.returnImmediately` skips the prompt that keeps
+it on screen: then the popup names the command and how it exited.
 `s`, `d` and `f` confirm, `U` asks which kind of recreate and then confirms,
 `G` its checklist and then confirms, `S`/`r`/`u`/`p`/`b`/`g` don't —
 same rule as the instances panel.

@@ -336,9 +336,9 @@ What the keys run on a service's own row, each of them `incus-compose
   it, and recreates them on a pull (`up --recreate --pull always
   --no-deps`)
 - `M` — `logs --follow`, every replica's interleaved, until `ctrl+c`
-  (or, with `gui.commandOutput: dock`, `d` in its dock tab). It starts
-  empty: a container's console log is handed out once, and the Logs tabs
-  have read what's there, so it shows what's written from then on
+  (or `d` in its dock tab). It starts empty: a container's console log is
+  handed out once, and the Logs tabs have read what's there, so it shows
+  what's written from then on
 
 - `m`, `n`, `E` and `y` act on the service's instance rather than on
   compose: the selected replica's, or the only one there is, and they ask
@@ -346,9 +346,10 @@ What the keys run on a service's own row, each of them `incus-compose
   OCI image, which has no console to attach to
 
 A verb that fails on the daemon — a start whose published port is taken,
-say — leaves incus-compose's account on the terminal, and once you're back
-an Error popup gives the daemon's reason. `M` gets none: anything failing
-while it follows is someone else's.
+say — leaves incus-compose's account in its dock tab, or on the terminal
+with `gui.commandOutput: terminal`, where once you're back an Error popup
+gives the daemon's reason. `M` gets none: anything failing while it
+follows is someone else's.
 
 On a **replica's** row, the keys that can mean one instance do: `S`, `s`,
 `r` and `p` start, stop, restart and freeze that replica, `d` deletes it —
@@ -376,8 +377,8 @@ The **Backups** tab ([demo](https://asciinema.org/a/1268031)), beside Snapshots,
 asking whether to stop the stack for it — incus-compose's default, which
 it starts again after — or take it `--live`. `r` restores every volume, or
 one service's, `d` deletes a backup, `D` keeps only the newest N, and `v`
-checks its restore points are all there. A restore asks for itself and
-refuses while the services are running, so stop the stack first. See
+checks its restore points are all there. A restore asks before it overwrites
+and refuses while the services are running, so stop the stack first. See
 [docs/Panels.md](docs/Panels.md#backups).
 
 A gotcha that isn't ours. On a stack with a bind mount, incus-compose
@@ -392,9 +393,10 @@ still resolved against the directory here, so that path has to exist there
 too.
 
 A `U` whose recreated instance then can't start — a published port already
-taken, say — leaves it stopped, and the Error popup once you're back from
-the terminal is the daemon's reason. One that fails creating the instance,
-after the old one is deleted, leaves the service with none.
+taken, say — leaves it stopped, and the daemon's reason is in its dock
+tab, or in the Error popup when the dock isn't drawn or you're back from
+the terminal. One that fails creating the instance, after the old one is
+deleted, leaves the service with none.
 
 ## Image updates
 
