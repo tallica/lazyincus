@@ -352,6 +352,7 @@ type TranslationSet struct {
 	PruneNotANumber        string
 	ConfirmPruneBackups    string
 	NoBackupsToPrune       string
+	ConfirmRestoreBackup   string
 	RestoreBackup          string
 	RestoreBackupMenuTitle string
 	RestoreWholeStack      string
@@ -763,6 +764,7 @@ func englishSet() TranslationSet {
 		PruneNotANumber:        "%q isn't a number of backups to keep.",
 		ConfirmPruneBackups:    "Are you sure you want to delete %d of %s's backups, keeping the newest %d?",
 		NoBackupsToPrune:       "%s has %d backups, so keeping %d deletes none.",
+		ConfirmRestoreBackup:   "This overwrites %s with the backup taken at %s. Everything written since is lost. Continue?",
 		RestoreBackup:          "restore",
 		RestoreBackupMenuTitle: "Restore from %s",
 		RestoreWholeStack:      "every volume of %s",

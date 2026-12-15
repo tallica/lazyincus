@@ -412,16 +412,6 @@ func TestTerminalModeStillRunsOnTheTerminal(t *testing.T) {
 	assert.Empty(t, m.dock.tabs)
 }
 
-func TestBackupRestoreStaysOnTheTerminal(t *testing.T) {
-	m, ran, _ := composeModel(t, options{configure: dockConfig})
-	procs := withFakeRuns(m)
-
-	run(m, m.backupRun(composeTarget{dir: m.selectedStack.Dir, project: "default"}, "restore", "20261215T120000"))
-
-	assert.Len(t, *ran, 1)
-	assert.Empty(t, *procs)
-}
-
 func TestOEditsTheConfigOnTheTerminalInDockMode(t *testing.T) {
 	t.Setenv("VISUAL", "myeditor")
 	m, _ := dockModel(t)

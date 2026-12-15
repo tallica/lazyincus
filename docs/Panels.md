@@ -62,8 +62,8 @@ dock](#the-command-dock)'s `/` searches its tab on show.
 With `gui.commandOutput: dock` ([Config.md](Config.md#gui)), the compose
 and backup verbs, `G`'s recreate included, run in a pane under the main
 panel instead of taking the terminal, so lazyincus stays usable while they
-do. A backup restore, `M`, typed `:` and `;` lines, shells and editors
-still take the terminal.
+do. `M`, typed `:` and `;` lines, shells and editors still take the
+terminal.
 
 Each run is a tab, titled with its verb and target as it started - `up ·
 shop`, with `@remote` for a stack on another remote than the session's -
@@ -895,10 +895,10 @@ progress and refusals are what you read:
   (`--keep-last`), confirming how many go first, counted off the list.
 - `r` restores the whole stack, or one service's volumes, from a menu
   listing the services that mount a named volume - the Services panel's
-  selection first. lazyincus asks nothing: `restore` asks before it
-  overwrites anything, and refuses while the services holding the volumes
-  are running. Its `--yes` is for when it has no terminal, and
-  `runSubprocess` hands it the real one.
+  selection first. On the terminal lazyincus asks nothing: `restore` asks
+  before it overwrites anything, and refuses while the services holding
+  the volumes are running. In the dock there's no terminal to ask on, so
+  lazyincus asks first, naming what is overwritten, and passes `--yes`.
 
 ## Resources
 

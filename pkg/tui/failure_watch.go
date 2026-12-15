@@ -192,7 +192,7 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec
 
 	var tab *dockTab
 	if spec != nil {
-		inDock := !spec.terminal && m.dockRuns()
+		inDock := m.dockRuns()
 		if refusal := m.dockRefusal(spec, inDock); refusal != "" {
 			m.openError(refusal)
 			return nil

@@ -51,11 +51,9 @@ type dockSpec struct {
 	verb  string
 	title string
 	// stack names it for a message, on remote; lock is the two and its directory, "" for none.
-	stack  string
-	remote string
-	lock   string
-	// terminal runs it on the terminal whatever gui.commandOutput says.
-	terminal  bool
+	stack     string
+	remote    string
+	lock      string
 	following bool
 }
 
@@ -167,7 +165,6 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		stack:     m.onRemote(target.project, remote),
 		remote:    remote,
 		lock:      remote + "\x00" + target.dir,
-		terminal:  verb == "backup restore",
 		following: len(args) > 0 && slices.Contains(followingVerbs, args[0]),
 	}
 }
