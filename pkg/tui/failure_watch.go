@@ -186,13 +186,13 @@ type watchReadyMsg struct {
 // runWatched runs cmd, then gets what failed in project on remote while it
 // ran, if cmd failed too; in the dock if spec allows and the config says so.
 func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec, then func(failures []daemonFailure) tea.Cmd) tea.Cmd {
-	if len(cmd.Args) > 0 && slices.Contains(followingVerbs, cliVerb(cmd.Args[1:])) {
+	inDock := spec != nil && m.dockRuns()
+	if len(cmd.Args) > 0 && slices.Contains(followingVerbs, cliVerb(cmd.Args[1:])) && (!inDock || !spec.following) {
 		return m.runOnTerminal(cmd, nil, func(error) tea.Cmd { return then(nil) })
 	}
 
 	var tab *dockTab
 	if spec != nil {
-		inDock := m.dockRuns()
 		if refusal := m.dockRefusal(spec, inDock); refusal != "" {
 			m.openError(refusal)
 			return nil
@@ -202,6 +202,10 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec
 			tab = m.openTab(spec, cmd)
 			// The dock shows what failed itself.
 			tab.then = func() tea.Cmd { return then(nil) }
+
+			if spec.following {
+				return tea.Batch(m.spin(), m.startRun(tab, cmd, func(error) []daemonFailure { return nil }))
+			}
 		}
 	}
 

@@ -335,9 +335,10 @@ What the keys run on a service's own row, each of them `incus-compose
   `enter` confirms, moves each newer tag's `image:` in the compose file to
   it, and recreates them on a pull (`up --recreate --pull always
   --no-deps`)
-- `M` — `logs --follow`, every replica's interleaved, until `ctrl+c`. It
-  starts empty: a container's console log is handed out once, and the Logs
-  tabs have read what's there, so it shows what's written from then on
+- `M` — `logs --follow`, every replica's interleaved, until `ctrl+c`
+  (or, with `gui.commandOutput: dock`, `d` in its dock tab). It starts
+  empty: a container's console log is handed out once, and the Logs tabs
+  have read what's there, so it shows what's written from then on
 
 - `m`, `n`, `E` and `y` act on the service's instance rather than on
   compose: the selected replica's, or the only one there is, and they ask

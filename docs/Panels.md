@@ -62,8 +62,8 @@ dock](#the-command-dock)'s `/` searches its tab on show.
 With `gui.commandOutput: dock` ([Config.md](Config.md#gui)), the compose
 and backup verbs, `G`'s recreate included, run in a pane under the main
 panel instead of taking the terminal, so lazyincus stays usable while they
-do. `M`, typed `:` and `;` lines, shells and editors still take the
-terminal.
+do, and so does `M`, which follows the logs. Typed `:` and `;` lines,
+shells and editors still take the terminal.
 
 Each run is a tab, titled with its verb and target as it started - `up ·
 shop`, with `@remote` for a stack on another remote than the session's -
@@ -91,7 +91,10 @@ doesn't run `up` again: `x` lists its own.
 `d` on a running verb asks first, then sends SIGINT to its process group,
 which holds whatever the command started too; operations already sent to
 the daemon carry on. SIGKILL follows 5 seconds later, or on another `d`.
-On a finished tab, `d` closes it, and the dock goes with the last tab.
+A following run, `M`'s logs, never ends on its own: `d` stops it without
+asking, it takes no stack lock, and nothing is gathered from the daemon
+for it. On a finished tab, `d` closes it, and the dock goes with the last
+tab.
 
 One run per stack at a time: incus-compose has no lock of its own, so a
 second verb on a stack with one going is refused, naming the verb, until

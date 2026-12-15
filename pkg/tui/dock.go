@@ -159,7 +159,7 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		title += "@" + remote
 	}
 
-	return &dockSpec{
+	spec := &dockSpec{
 		verb:      verb,
 		title:     title,
 		stack:     m.onRemote(target.project, remote),
@@ -167,6 +167,11 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		lock:      remote + "\x00" + target.dir,
 		following: len(args) > 0 && slices.Contains(followingVerbs, args[0]),
 	}
+	if spec.following {
+		spec.lock = ""
+	}
+
+	return spec
 }
 
 // dockRefusal is why spec can't start: its stack busy, or the dock full.

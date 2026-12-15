@@ -518,3 +518,28 @@ func TestDockScreens(t *testing.T) {
 		})
 	}
 }
+
+func TestMFollowsLogsInATabWhileUpRunsOnTheSameStack(t *testing.T) {
+	m, procs := dockModel(t)
+
+	press(m, "M")
+	require.Len(t, *procs, 1)
+	assert.Equal(t, "--follow", (*procs)[0].cmd.Args[len((*procs)[0].cmd.Args)-1])
+	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
+	assert.Contains(t, dockText(m), "logs · default")
+
+	press(m, "u")
+	require.Len(t, *procs, 2, "following takes no lock")
+	assert.Empty(t, m.popups)
+}
+
+func TestDStopsAFollowingRunWithoutAsking(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "M", "t")
+	require.Equal(t, dockView, m.currentView())
+
+	press(m, "d")
+
+	assert.Empty(t, m.popups)
+	assert.Equal(t, []syscall.Signal{syscall.SIGINT}, (*procs)[0].signals)
+}
