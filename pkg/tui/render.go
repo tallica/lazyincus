@@ -218,6 +218,9 @@ func (m *Model) options() string {
 		"q":         m.tr.Quit,
 		"x":         m.tr.Menu,
 	}
+	if len(m.dock.tabs) > 0 && !m.dockFocused() {
+		options["t"] = m.tr.Dock
+	}
 
 	if len(m.popups) > 0 {
 		top := m.popups[len(m.popups)-1]

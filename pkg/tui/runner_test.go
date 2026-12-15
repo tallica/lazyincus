@@ -141,7 +141,7 @@ func TestARunIgnoringSIGINTIsKilled(t *testing.T) {
 	}
 
 	cmd := exec.Command("sh", "-c", `trap "" INT; echo ready; sleep 30`)
-	run(m, m.runWatched(cmd, "", "", &dockSpec{verb: "build", title: "build · web", lock: "web"}, func([]daemonFailure) tea.Cmd { return nil }))
+	run(m, m.runWatched(cmd, "", "", &dockSpec{verb: "build", title: "build web", lock: "web"}, func([]daemonFailure) tea.Cmd { return nil }))
 	tab := m.activeTab()
 	untilDock(t, m, func() bool { return strings.Contains(strings.Join(tab.lines, "\n"), "ready") })
 
@@ -167,7 +167,7 @@ func TestStopRunsEndsWhatIsStillRunning(t *testing.T) {
 	m.spawn = spawnProcess
 
 	cmd := exec.Command("sh", "-c", `sleep 30 & echo $!; wait`)
-	run(m, m.runWatched(cmd, "", "", &dockSpec{verb: "up", title: "up · shop"}, func([]daemonFailure) tea.Cmd { return nil }))
+	run(m, m.runWatched(cmd, "", "", &dockSpec{verb: "up", title: "up shop"}, func([]daemonFailure) tea.Cmd { return nil }))
 	pid := grandchild(t, m.activeTab().out)
 
 	m.stopRuns()

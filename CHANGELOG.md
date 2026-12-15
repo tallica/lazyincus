@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Compose and backup verbs run in a dock under the main panel, several at once; `t` focuses it, `d` stops or closes a tab.
+- Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
 
 ### Changed
 - Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.

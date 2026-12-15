@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -15,6 +16,10 @@ type composeTarget struct {
 	dir     string
 	project string
 	service string
+}
+
+func (t composeTarget) name() string {
+	return cmp.Or(t.service, t.project)
 }
 
 func stackTarget(stack *commands.ComposeStack) composeTarget {

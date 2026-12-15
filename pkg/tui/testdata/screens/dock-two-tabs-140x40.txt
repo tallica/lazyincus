@@ -24,7 +24,7 @@
 │                                             ││    Host interface: veth144                                                                │
 │                                             ││    MTU:        0                                                                          │
 ╰─────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────╯
-╭─[3]─Images - Volumes - Networks - Profiles──╮╭─up · shop - build · web──────────────────────────────────────────────────── ✗ exit 1 ─────╮
+╭─[3]─Images - Volumes - Networks - Profiles──╮╭─build web - up shop──────────────────────────────────────────────────────── ✗ exit 1 ─────╮
 │Alpine 3.22 amd64 2 0123456789ab 3.00MiB  20…││+ incus-compose build web                                                                  │
 │Debian 13 amd64   0 fedcba987654 90.00MiB ne…││STEP 1/3: FROM alpine                                                                      │
 │                                             ││Error: no such file: app.conf                                                              │
@@ -37,4 +37,4 @@
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 ╰─────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────╯
-PgUp/PgDn: scroll, q: quit, x: menu, ← → ↑ ↓: navigate                                                Incus v7.4 (fake/all projects) ●  test
+PgUp/PgDn: scroll, q: quit, t: dock, x: menu, ← → ↑ ↓: navigate                                       Incus v7.4 (fake/all projects) ●  test

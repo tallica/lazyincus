@@ -6,7 +6,7 @@
 ╭─[2]─Snapshots (a─╮│Status:       running                 │
 │                  ││Type:         container               │
 │                  │╰──────────────────────────────────────╯
-╰──────────────────╯╭─up · shop─────────────── ✓ 0:41 ─────╮
+╰──────────────────╯╭─up shop───────────────── ✓ 0:41 ─────╮
 ╭─[3]─Img - Vol - ─╮│create network shop_default: done     │
 │Alpine 3.22 amd64…││create instance shop-web-1: done      ▐
 │Debian 13 amd64  …││start instance shop-web-1: done       ▐

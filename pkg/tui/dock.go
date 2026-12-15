@@ -146,12 +146,7 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		verb += " " + args[1]
 	}
 
-	name := target.project
-	if target.service != "" {
-		name = target.service
-	}
-
-	return m.stackSpec(target, verb, verb+" · "+name, len(args) > 0 && slices.Contains(followingVerbs, args[0]))
+	return m.stackSpec(target, verb, verb+" "+target.name(), len(args) > 0 && slices.Contains(followingVerbs, args[0]))
 }
 
 func (m *Model) stackSpec(target composeTarget, verb, title string, following bool) *dockSpec {
@@ -192,12 +187,15 @@ func (m *Model) dockRefusal(spec *dockSpec, inDock bool) string {
 	return ""
 }
 
-// openTab adds spec's tab, running, and makes it the one on show; the
-// oldest finished tab goes when the dock is full.
+// openTab adds spec's tab first, running, and makes it the one on show;
+// the oldest finished tab goes when the dock is full.
 func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 	if len(m.dock.tabs) >= maxRuns {
-		if i := slices.IndexFunc(m.dock.tabs, func(tab *dockTab) bool { return !tab.running() }); i >= 0 {
-			m.removeTab(i)
+		for i := len(m.dock.tabs) - 1; i >= 0; i-- {
+			if !m.dock.tabs[i].running() {
+				m.removeTab(i)
+				break
+			}
 		}
 	}
 
@@ -215,8 +213,11 @@ func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 	tab.pane.begin(false, true)
 	tab.pane.rerender(tab.content(m))
 
-	m.dock.tabs = append(m.dock.tabs, tab)
-	m.selectTab(len(m.dock.tabs) - 1)
+	if len(m.dock.tabs) > 0 {
+		m.dock.active++
+	}
+	m.dock.tabs = slices.Insert(m.dock.tabs, 0, tab)
+	m.selectTab(0)
 	m.addStatus(appStatus{name: tab.status, waiting: true})
 
 	return tab
@@ -586,7 +587,12 @@ func (m *Model) mainChildren(_, height int) []*boxlayout.Box {
 		return []*boxlayout.Box{main, {Window: dockView, Size: 3}}
 	}
 
-	return []*boxlayout.Box{main, {Window: dockView, Size: min(max(height/3, 5), 15)}}
+	rows := min(max(height/3, 5), 15)
+	if m.dockFocused() {
+		rows = max(height*2/3, rows)
+	}
+
+	return []*boxlayout.Box{main, {Window: dockView, Size: rows}}
 }
 
 func (m *Model) fitDock() {
@@ -637,21 +643,31 @@ func elapsed(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
-// dockStrip fits the titles left of the subtitle: the active one whole,
+// dockStrip fits the labels left of the subtitle: the active one whole,
 // the others cut or dropped from the far side. first is the first shown.
-func (m *Model) dockStrip(width int) (titles []string, first int) {
-	tab := m.activeTab()
+func (m *Model) dockStrip(width int) (labels []string, first int) {
 	room := width - 4
-	if sw := ansi.StringWidth(dockSubtitleText(m.dockSubtitle(tab))); width-6-sw >= 0 {
+	if sw := ansi.StringWidth(dockSubtitleText(m.dockSubtitle(m.activeTab()))); width-6-sw >= 0 {
 		room = width - 9 - sw
 	}
 
 	all := make([]string, len(m.dock.tabs))
-	for i, tab := range m.dock.tabs {
-		all[i] = tab.title
+	for i := range m.dock.tabs {
+		all[i] = m.stripLabel(i)
 	}
 
 	return fitStrip(all, m.dock.active, room)
+}
+
+// stripLabel is tab i's title, numbered when another tab has the same.
+func (m *Model) stripLabel(i int) string {
+	tab := m.dock.tabs[i]
+	same := func(o *dockTab) bool { return o != tab && o.title == tab.title }
+	if slices.ContainsFunc(m.dock.tabs, same) {
+		return fmt.Sprintf("%s #%d", tab.title, tab.id)
+	}
+
+	return tab.title
 }
 
 func dockSubtitleText(subtitle string) string {

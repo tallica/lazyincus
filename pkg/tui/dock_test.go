@@ -97,7 +97,7 @@ func TestUpRunsInTheDockAndRefreshesWhenItEnds(t *testing.T) {
 	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
 	tab := m.activeTab()
 	require.NotNil(t, tab)
-	assert.Contains(t, dockText(m), "up · default")
+	assert.Contains(t, dockText(m), "up default")
 	assert.Contains(t, dockText(m), "+ incus-compose up --detach")
 	assert.Contains(t, dockText(m), "running 0:00")
 
@@ -191,14 +191,14 @@ func TestANinthRunIsRefusedAndAFinishedTabMakesRoom(t *testing.T) {
 	assert.Contains(t, popupText(m), "8 commands are already running")
 
 	press(m, "esc")
-	first := m.dock.tabs[0]
+	oldest := m.dock.tabs[len(m.dock.tabs)-1]
 	(*procs)[3].finish(nil)
 	(*procs)[0].finish(nil)
 	untilDock(t, m, func() bool { return m.runningTabs() == maxRuns-2 })
 
 	dockRun(m, "room made")
 	require.Len(t, m.dock.tabs, maxRuns)
-	assert.NotContains(t, m.dock.tabs, first, "the oldest finished tab went")
+	assert.NotContains(t, m.dock.tabs, oldest, "the oldest finished tab went")
 	assert.Equal(t, "room made", m.activeTab().title)
 }
 
@@ -209,7 +209,7 @@ func TestDStopsARunAskingFirstThenKills(t *testing.T) {
 	tab, p := m.activeTab(), (*procs)[0]
 
 	press(m, "d")
-	assert.Contains(t, popupText(m), "Stop up · default? Operations already sent to the daemon carry on.")
+	assert.Contains(t, popupText(m), "Stop up default? Operations already sent to the daemon carry on.")
 	assert.Empty(t, p.signals)
 
 	press(m, "y")
@@ -235,7 +235,7 @@ func TestDClosesAFinishedTabAndTheDockGoesWithTheLast(t *testing.T) {
 
 	press(m, "d")
 	assert.Empty(t, m.dock.tabs)
-	assert.NotContains(t, dockText(m), "up · default")
+	assert.NotContains(t, dockText(m), "up default")
 	assert.Equal(t, mainView, m.currentView(), "the focus goes back where it came from")
 
 	press(m, "t")
@@ -259,8 +259,8 @@ func TestSlashSearchesTheActiveTabAndSwitchingEndsIt(t *testing.T) {
 
 	press(m, "]")
 	assert.False(t, m.filter.active)
-	assert.False(t, m.dock.tabs[1].pane.searching())
-	assert.Equal(t, "first", m.activeTab().title)
+	assert.False(t, m.dock.tabs[0].pane.searching())
+	assert.Equal(t, "first", m.activeTab().title, "] steps to the older tab")
 }
 
 // The dock keeps main's parent: esc goes back to main, whose keys are its list's again.
@@ -362,7 +362,7 @@ func TestThePaletteFromTheDockChecksTheListsRemote(t *testing.T) {
 	withFakeRuns(m)
 	press(m, "1")
 	require.Equal(t, stacksView, m.currentView())
-	dockRun(m, "up · shop")
+	dockRun(m, "up shop")
 	press(m, "t")
 	require.Equal(t, dockView, m.currentView())
 
@@ -373,7 +373,7 @@ func TestThePaletteFromTheDockChecksTheListsRemote(t *testing.T) {
 func TestQuitWaitStopsAFollowingRun(t *testing.T) {
 	m, procs := dockModel(t)
 	press(m, "u")
-	follow := &dockSpec{verb: "logs", title: "logs · default", following: true}
+	follow := &dockSpec{verb: "logs", title: "logs default", following: true}
 	run(m, m.runWatched(exec.Command("tail", "-f", "/dev/null"), "", "", follow, func([]daemonFailure) tea.Cmd { return nil }))
 	require.Len(t, *procs, 2)
 
@@ -386,18 +386,18 @@ func TestQuitWaitStopsAFollowingRun(t *testing.T) {
 
 func TestTwoRunsKeepTheirOwnFooterStatus(t *testing.T) {
 	m, procs := dockModel(t)
-	dockRun(m, "up · default")
-	dockRun(m, "up · shop")
-	dockRun(m, "up · shop")
+	dockRun(m, "up default")
+	dockRun(m, "up shop")
+	dockRun(m, "up shop")
 
 	names := make([]string, 0, len(m.statuses))
 	for _, status := range m.statuses {
 		names = append(names, status.name)
 	}
-	assert.ElementsMatch(t, []string{"up · default", "up · shop", "up · shop #3"}, names)
+	assert.ElementsMatch(t, []string{"up default", "up shop", "up shop #3"}, names)
 
 	(*procs)[0].finish(nil)
-	untilDock(t, m, finished(m.dock.tabs[0]))
+	untilDock(t, m, finished(m.dock.tabs[len(m.dock.tabs)-1]))
 	assert.Len(t, m.statuses, 2)
 }
 
@@ -443,6 +443,19 @@ func TestFitStripKeepsTheActiveTabWhole(t *testing.T) {
 	assert.Equal(t, "up · beta", got[1])
 }
 
+func TestStripLabelsNumberOnlyTabsTitledAlike(t *testing.T) {
+	m, _ := dockModel(t)
+	for _, title := range []string{"up shop", "up web", "up web", "logs"} {
+		dockRun(m, title)
+	}
+
+	labels := make([]string, len(m.dock.tabs))
+	for i := range m.dock.tabs {
+		labels[i] = m.stripLabel(i)
+	}
+	assert.Equal(t, []string{"logs", "up web #3", "up web #2", "up shop"}, labels, "newest first")
+}
+
 func TestElapsed(t *testing.T) {
 	assert.Equal(t, "0:41", elapsed(41*time.Second))
 	assert.Equal(t, "12:05", elapsed(12*time.Minute+5*time.Second))
@@ -473,12 +486,12 @@ func TestDockScreens(t *testing.T) {
 	failed := exec.Command("sh", "-c", "exit 1").Run()
 	up := func(t *testing.T, m *Model) {
 		t.Helper()
-		dockScreenRun(t, m, "up · shop", []string{"up", "--detach"},
+		dockScreenRun(t, m, "up shop", []string{"up", "--detach"},
 			"create network shop_default: done\ncreate instance shop-web-1: done\nstart instance shop-web-1: done\n", nil)
 	}
 	build := func(t *testing.T, m *Model) {
 		t.Helper()
-		dockScreenRun(t, m, "build · web", []string{"build", "web"}, "STEP 1/3: FROM alpine\nError: no such file: app.conf\n", failed)
+		dockScreenRun(t, m, "build web", []string{"build", "web"}, "STEP 1/3: FROM alpine\nError: no such file: app.conf\n", failed)
 	}
 
 	cases := []struct {
@@ -489,6 +502,7 @@ func TestDockScreens(t *testing.T) {
 	}{
 		{golden: "dock-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}},
 		{golden: "dock-two-tabs-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}},
+		{golden: "dock-focused-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}, keys: []string{"t"}},
 		{golden: "dock-full-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}, keys: []string{"+", "+", "t"}},
 		{golden: "dock-portrait-84x50", width: 84, height: 50, runs: []func(*testing.T, *Model){up}},
 		{golden: "dock-small-60x14", width: 60, height: 14, runs: []func(*testing.T, *Model){up}},
@@ -498,7 +512,7 @@ func TestDockScreens(t *testing.T) {
 				func(t *testing.T, m *Model) {
 					t.Helper()
 					for _, name := range []string{"storefront", "warehouse", "accounting", "monitoring"} {
-						dockScreenRun(t, m, "up · "+name, []string{"up", "--detach"}, "", nil)
+						dockScreenRun(t, m, "up "+name, []string{"up", "--detach"}, "", nil)
 					}
 				},
 				build,
@@ -526,7 +540,7 @@ func TestMFollowsLogsInATabWhileUpRunsOnTheSameStack(t *testing.T) {
 	require.Len(t, *procs, 1)
 	assert.Equal(t, "--follow", (*procs)[0].cmd.Args[len((*procs)[0].cmd.Args)-1])
 	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
-	assert.Contains(t, dockText(m), "logs · default")
+	assert.Contains(t, dockText(m), "logs default")
 
 	press(m, "u")
 	require.Len(t, *procs, 2, "following takes no lock")

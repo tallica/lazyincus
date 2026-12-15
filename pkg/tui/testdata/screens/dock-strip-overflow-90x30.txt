@@ -18,7 +18,7 @@
 │                            ││  (no disk usage reported)                                │
 │                            ││                                                          │
 ╰────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-╭─[3]─Img - Vol - Net - Prof─╮╭─up · acc… - up · monitoring - build · web─ ✗ exit 1 ─────╮
+╭─[3]─Img - Vol - Net - Prof─╮╭─build web - up monitoring - up accounting─ ✗ exit 1 ─────╮
 │Alpine 3.22 amd64 2 0123456…││+ incus-compose build web                                 │
 │Debian 13 amd64   0 fedcba9…││STEP 1/3: FROM alpine                                     │
 │                            ││Error: no such file: app.conf                             │
@@ -27,4 +27,4 @@
 │                            ││                                                          │
 │                            ││                                                          │
 ╰────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-PgUp/PgDn: scroll, q: quit, x: menu, ← → ↑ ↓: navig Incus v7.4 (fake/all projects) ●  test
+PgUp/PgDn: scroll, q: quit, t: dock, x: menu, ← → ↑ Incus v7.4 (fake/all projects) ●  test

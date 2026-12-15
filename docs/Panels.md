@@ -62,33 +62,35 @@ dock](#the-command-dock)'s `/` searches its tab on show.
 By default (`gui.commandOutput: dock`, [Config.md](Config.md#gui)), the
 compose and backup verbs, `G`'s recreate included, run in a pane under the
 main panel instead of taking the terminal, so lazyincus stays usable while
-they do, and so does `M`, which follows the logs, and a typed `;` line whose
-verb is known to end on its own ([Typed commands](#typed-commands)).
+they do, and so does `M`, which follows the logs, and a typed `;` line
+whose verb is known to end on its own ([Typed commands](#typed-commands)).
 Typed `:` lines, shells and editors still take the terminal, and
 `gui.commandOutput: terminal` sends everything there.
 
-Each run is a tab, titled with its verb and target as it started - `up ·
-shop`, with `@remote` for a stack on another remote than the session's -
-and shown at once, the focus staying where it was. The tab on show says
-how its run is going on the frame's right: `running 0:12`, `stopping`,
-`✓ 0:41`, `✗ exit 1` or `✗ stopped`; the footer has a spinner per run
-going. A tab starts with the command line, then what the command writes,
-stdout and stderr together, following new output while scrolled to the
-bottom. The command runs with no terminal: incus-compose prints its plain
-progress, escape sequences are stripped, a lone `\r` overwrites its line,
-a line is cut at 4 KiB, and a tab keeps its last 5 000 lines. The strip
-keeps the tab on show whole, cutting or dropping the others.
+Each run is a tab, newest first, titled with its verb and target as it
+started - `up shop`, with `@remote` for a stack on another remote than the
+session's, and its number when another tab has the same title - and shown
+at once, the focus staying where it was. The tab on show says how its run
+is going on the frame's right: `running 0:12`, `stopping`, `✓ 0:41`,
+`✗ exit 1` or `✗ stopped`; the footer has a spinner per run going. A tab
+starts with the command line, then what the command writes, stdout and
+stderr together, following new output while scrolled to the bottom. The
+command runs with no terminal: incus-compose prints its plain progress,
+escape sequences are stripped, a lone `\r` overwrites its line, a line is
+cut at 4 KiB, and a tab keeps its last 5 000 lines. The strip keeps the
+tab on show whole, cutting or dropping the others.
 
-The dock takes a third of the column, from 5 to 15 rows; 3 rows, the
-strip and the last line, in a column under 11; and nothing in one under 8,
-the footer's spinner being all that's left. In full screen it's the whole
-column while focused, and hidden while main is.
+The dock takes a third of the column, from 5 to 15 rows, and two thirds
+while focused; 3 rows, the strip and the last line, in a column under 11;
+and nothing in one under 8, the footer's spinner being all that's left. In
+full screen (`+`) it's the whole column while focused, and hidden while
+main is.
 
-`t` focuses it, while it has a tab, and `esc` goes back: from main, to
-main, still showing its list's tab. `[` and `]` switch tabs, the scroll
-keys scroll the one on show, and `/`, `n` and `N` search it; switching tabs
-ends the search. The dock doesn't take its parent's keys, so `u` there
-doesn't run `up` again: `x` lists its own.
+`t` focuses it, while it has a tab, as the footer says, and `esc` goes
+back: from main, to main, still showing its list's tab. `[` and `]` switch
+tabs, the scroll keys scroll the one on show, and `/`, `n` and `N` search
+it; switching tabs ends the search. The dock doesn't take its parent's
+keys, so `u` there doesn't run `up` again: `x` lists its own.
 
 `d` on a running verb asks first, then sends SIGINT to its process group,
 which holds whatever the command started too; operations already sent to
@@ -155,10 +157,10 @@ and asks nothing: `ps`, `list`, `config`, `version`, `start`, `stop`,
 `up` with `-d`, and `backup create`, `list`, `delete`, `verify`, or
 `restore` with `--yes`. The verb is found past incus-compose's global
 flags and their values. Anything else keeps the terminal: an attached
-`up`, `exec`, `run`, an alias, or a flag lazyincus doesn't know before
-the verb or among `up`'s. Either way the dock's one run per stack holds
-for the line, except `logs -f` and `exec`. `:` lines always take the
-terminal: the `incus` CLI, aliases included, is too wide to sort.
+`up`, `exec`, `run`, an alias, or a flag lazyincus doesn't know before the
+verb or among `up`'s. Either way the dock's one run per stack holds for
+the line, except `logs -f` and `exec`. `:` lines always take the terminal:
+the `incus` CLI, aliases included, is too wide to sort.
 
 `tab` completes the word before the cursor. For `:` it asks the `incus`
 CLI, through cobra's `__complete`, on the panel's remote - so the verbs,

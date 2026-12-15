@@ -392,6 +392,7 @@ type TranslationSet struct {
 
 	DockTitle        string
 	FocusDock        string
+	Dock             string
 	StopOrCloseRun   string
 	PreviousRun      string
 	NextRun          string
@@ -804,6 +805,7 @@ func englishSet() TranslationSet {
 
 		DockTitle:        "Commands",
 		FocusDock:        "focus the command dock",
+		Dock:             "dock",
 		StopOrCloseRun:   "stop the command, or close its tab",
 		PreviousRun:      "previous command",
 		NextRun:          "next command",
