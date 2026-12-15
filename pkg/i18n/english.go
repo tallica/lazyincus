@@ -388,6 +388,26 @@ type TranslationSet struct {
 	WarningServerWide    string
 	ConfirmDeleteWarning string
 	AcknowledgingStatus  string
+
+	DockTitle        string
+	FocusDock        string
+	StopOrCloseRun   string
+	PreviousRun      string
+	NextRun          string
+	RunRunning       string
+	RunStopping      string
+	RunStopped       string
+	RunExit          string
+	RunNotStarted    string
+	RunFailedOn      string
+	EarlierLines     string
+	StackBusy        string
+	TooManyRuns      string
+	ConfirmStopRun   string
+	QuitWhileRunning string
+	QuitWait         string
+	QuitInterrupt    string
+	WaitingToQuit    string
 }
 
 func englishSet() TranslationSet {
@@ -779,5 +799,25 @@ func englishSet() TranslationSet {
 		WarningServerWide:    "the server's",
 		ConfirmDeleteWarning: "Are you sure you want to delete this warning? The daemon raises it again if its cause persists.",
 		AcknowledgingStatus:  "acknowledging",
+
+		DockTitle:        "Commands",
+		FocusDock:        "focus the command dock",
+		StopOrCloseRun:   "stop the command, or close its tab",
+		PreviousRun:      "previous command",
+		NextRun:          "next command",
+		RunRunning:       "running %s",
+		RunStopping:      "stopping",
+		RunStopped:       "✗ stopped",
+		RunExit:          "✗ exit %d",
+		RunNotStarted:    "✗ not started",
+		RunFailedOn:      "%s failed on %s",
+		EarlierLines:     "… %d earlier lines",
+		StackBusy:        "`%s` is still running on %s",
+		TooManyRuns:      "%d commands are already running: wait for one to end, or stop one with d in the dock (t)",
+		ConfirmStopRun:   "Stop %s? Operations already sent to the daemon carry on.",
+		QuitWhileRunning: "Commands are still running",
+		QuitWait:         "wait for them to end, then quit",
+		QuitInterrupt:    "interrupt them and quit",
+		WaitingToQuit:    "waiting for the commands to end",
 	}
 }

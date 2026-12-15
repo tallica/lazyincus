@@ -117,6 +117,10 @@ type GuiConfig struct {
 	// lazyincus' message after a subprocess has completed.
 	ReturnImmediately bool `yaml:"returnImmediately,omitempty"`
 
+	// CommandOutput is where compose and backup verbs run: "dock", a pane
+	// under the main panel, or "terminal", handed the whole screen.
+	CommandOutput string `yaml:"commandOutput,omitempty"`
+
 	// WrapMainPanel determines whether we use word wrap on the main panel
 	WrapMainPanel bool `yaml:"wrapMainPanel,omitempty"`
 
@@ -204,6 +208,7 @@ func GetDefaultConfig() UserConfig {
 			ScrollPastBottom:        false,
 			IgnoreMouseEvents:       false,
 			ReturnImmediately:       false,
+			CommandOutput:           "terminal",
 			ExpandFocusedSidePanel:  false,
 			ShowAllSnapshots:        false,
 			CollapseStacksElsewhere: true,

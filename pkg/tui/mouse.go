@@ -42,7 +42,7 @@ func (at mouseAt) within(x0, y0, x1, y1 int) bool {
 
 func (m *Model) windowAt(at mouseAt) (string, boxlayout.Dimensions, bool) {
 	dims := m.dims()
-	for _, window := range append(m.windowNames(), mainView) {
+	for _, window := range append(m.windowNames(), mainView, dockView) {
 		if d, ok := dims[window]; ok && at.within(d.X0, d.Y0, d.X1, d.Y1) {
 			return window, d, true
 		}
@@ -85,6 +85,8 @@ func (m *Model) wheel(at mouseAt, step int) {
 	case !ok:
 	case window == mainView:
 		m.scrollMain(step)
+	case window == dockView:
+		m.scrollDock(step)
 	default:
 		m.moveSelection(m.activeInWindow(window), step)
 	}
@@ -110,6 +112,8 @@ func (m *Model) click(at mouseAt) tea.Cmd {
 	case !ok:
 	case window == mainView:
 		m.clickMain(at, d)
+	case window == dockView:
+		m.clickDock(at, d)
 	default:
 		m.clickWindow(window, at, d)
 	}

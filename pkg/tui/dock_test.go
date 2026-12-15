@@ -1,0 +1,530 @@
+package tui
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/tallica/lazyincus/pkg/commands"
+	"github.com/tallica/lazyincus/pkg/config"
+)
+
+// fakeProcess is a run's child that writes and exits when the test says.
+type fakeProcess struct {
+	cmd     *exec.Cmd
+	out     io.Writer
+	exit    chan error
+	signals []syscall.Signal
+}
+
+func (p *fakeProcess) wait() error               { return <-p.exit }
+func (p *fakeProcess) signal(sig syscall.Signal) { p.signals = append(p.signals, sig) }
+
+func (p *fakeProcess) emit(text string) { _, _ = p.out.Write([]byte(text)) }
+
+func (p *fakeProcess) finish(err error) { p.exit <- err }
+
+func fakeSpawn(procs *[]*fakeProcess) func(*exec.Cmd, io.Writer) (process, error) {
+	return func(cmd *exec.Cmd, out io.Writer) (process, error) {
+		p := &fakeProcess{cmd: cmd, out: out, exit: make(chan error, 1)}
+		*procs = append(*procs, p)
+
+		return p, nil
+	}
+}
+
+func dockConfig(c *config.UserConfig) { c.Gui.CommandOutput = commandOutputDock }
+
+// dockModel is composeModel in dock mode, with fake children and a stopped clock.
+func dockModel(t *testing.T) (*Model, *[]*fakeProcess) {
+	t.Helper()
+
+	m, _, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+
+	return m, procs
+}
+
+func withFakeRuns(m *Model) *[]*fakeProcess {
+	var procs []*fakeProcess
+	m.spawn = fakeSpawn(&procs)
+	clock := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return clock }
+
+	return &procs
+}
+
+// untilDock delivers what the runs send until done.
+func untilDock(t *testing.T, m *Model, done func() bool) {
+	t.Helper()
+
+	for range 50 {
+		if done() {
+			return
+		}
+
+		deliver(t, m)
+	}
+
+	require.True(t, done(), "the dock never got there")
+}
+
+func finished(tab *dockTab) func() bool {
+	return func() bool { return !tab.running() }
+}
+
+func dockText(m *Model) string {
+	return strings.Join(screen(m), "\n")
+}
+
+func TestUpRunsInTheDockAndRefreshesWhenItEnds(t *testing.T) {
+	m, _, loads := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+	before := *loads
+
+	press(m, "u")
+
+	require.Len(t, *procs, 1)
+	assert.Equal(t, []string{"up", "--detach"}, (*procs)[0].cmd.Args[len((*procs)[0].cmd.Args)-2:])
+	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
+	tab := m.activeTab()
+	require.NotNil(t, tab)
+	assert.Contains(t, dockText(m), "up · default")
+	assert.Contains(t, dockText(m), "+ incus-compose up --detach")
+	assert.Contains(t, dockText(m), "running 0:00")
+
+	(*procs)[0].emit("create network default_default: done\n")
+	untilDock(t, m, func() bool { return len(tab.lines) == 1 })
+	assert.Contains(t, dockText(m), "create network default_default: done")
+	assert.Equal(t, before, *loads, "nothing is read again before the end")
+
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(tab))
+
+	assert.Equal(t, runSucceeded, tab.state)
+	assert.Contains(t, dockText(m), "✓ 0:00")
+	assert.Greater(t, *loads, before, "the stack's config is read again")
+	assert.Empty(t, m.popups)
+}
+
+// A failure on the daemon goes into the tab, and the footer, not a popup.
+func TestADaemonFailureLandsInTheTab(t *testing.T) {
+	m, procs := dockModel(t)
+
+	press(m, "S")
+	tab := m.activeTab()
+	require.NotNil(t, tab)
+
+	m.failures.note(m.incus.RemoteName(), failedOperation("default", "port 53 is taken"))
+	exitErr := exec.Command("sh", "-c", "exit 1").Run()
+	(*procs)[0].finish(exitErr)
+	untilDock(t, m, finished(tab))
+
+	assert.Empty(t, m.popups)
+	text := dockText(m)
+	assert.Contains(t, text, "Starting instance dns-server: port 53 is taken")
+	assert.Contains(t, text, "✗ exit 1")
+	assert.Contains(t, text, "start failed on default")
+}
+
+// Where the dock isn't drawn, the failure pops up as on the terminal.
+func TestADaemonFailurePopsUpWhileTheDockIsHidden(t *testing.T) {
+	m, procs := dockModel(t)
+
+	press(m, "S", "+", "+", "enter")
+	_, drawn := m.dims()[dockView]
+	require.False(t, drawn, "full screen gives main the column")
+
+	m.failures.note(m.incus.RemoteName(), failedOperation("default", "port 53 is taken"))
+	(*procs)[0].finish(errors.New("exit status 1"))
+	untilDock(t, m, finished(m.activeTab()))
+
+	assert.Contains(t, popupText(m), "Starting instance dns-server: port 53 is taken")
+}
+
+func TestAVerbOnABusyStackIsRefusedWhileAnotherStackRuns(t *testing.T) {
+	root := t.TempDir()
+	m := start(t, options{
+		compose: true, localStack: testStack(t, root, "default", "web"),
+		savedStacks: []*commands.ComposeStack{testStack(t, root, "shop", "api")},
+		configure:   dockConfig,
+	}, 140, 40)
+	procs := withFakeRuns(m)
+	press(m, "1")
+
+	press(m, "u")
+	require.Len(t, *procs, 1)
+
+	press(m, "u")
+	require.Len(t, *procs, 1)
+	assert.Contains(t, popupText(m), "`up` is still running on default")
+
+	press(m, "esc", "j", "u")
+	require.Len(t, *procs, 2, "another stack runs alongside")
+	assert.Equal(t, 2, m.runningTabs())
+}
+
+// dockRun starts a run of its own, unlocked, through runWatched.
+func dockRun(m *Model, title string) {
+	spec := &dockSpec{verb: title, title: title}
+	run(m, m.runWatched(exec.Command("true"), "", "", spec, func([]daemonFailure) tea.Cmd { return nil }))
+}
+
+func TestANinthRunIsRefusedAndAFinishedTabMakesRoom(t *testing.T) {
+	m, procs := dockModel(t)
+
+	for i := range maxRuns {
+		dockRun(m, fmt.Sprintf("run %d", i))
+	}
+	require.Len(t, *procs, maxRuns)
+
+	dockRun(m, "one too many")
+	assert.Len(t, *procs, maxRuns)
+	assert.Contains(t, popupText(m), "8 commands are already running")
+
+	press(m, "esc")
+	first := m.dock.tabs[0]
+	(*procs)[3].finish(nil)
+	(*procs)[0].finish(nil)
+	untilDock(t, m, func() bool { return m.runningTabs() == maxRuns-2 })
+
+	dockRun(m, "room made")
+	require.Len(t, m.dock.tabs, maxRuns)
+	assert.NotContains(t, m.dock.tabs, first, "the oldest finished tab went")
+	assert.Equal(t, "room made", m.activeTab().title)
+}
+
+func TestDStopsARunAskingFirstThenKills(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t")
+	require.Equal(t, dockView, m.currentView())
+	tab, p := m.activeTab(), (*procs)[0]
+
+	press(m, "d")
+	assert.Contains(t, popupText(m), "Stop up · default? Operations already sent to the daemon carry on.")
+	assert.Empty(t, p.signals)
+
+	press(m, "y")
+	assert.Equal(t, []syscall.Signal{syscall.SIGINT}, p.signals)
+	assert.Contains(t, dockText(m), "stopping")
+
+	press(m, "d")
+	assert.Equal(t, []syscall.Signal{syscall.SIGINT, syscall.SIGKILL}, p.signals)
+
+	p.finish(errors.New("signal: killed"))
+	untilDock(t, m, finished(tab))
+	assert.Contains(t, dockText(m), "✗ stopped")
+}
+
+func TestDClosesAFinishedTabAndTheDockGoesWithTheLast(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u")
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.activeTab()))
+
+	press(m, "enter", "t")
+	require.Equal(t, dockView, m.currentView())
+
+	press(m, "d")
+	assert.Empty(t, m.dock.tabs)
+	assert.NotContains(t, dockText(m), "up · default")
+	assert.Equal(t, mainView, m.currentView(), "the focus goes back where it came from")
+
+	press(m, "t")
+	assert.Equal(t, mainView, m.currentView(), "t is bound only while there's a tab")
+}
+
+func TestSlashSearchesTheActiveTabAndSwitchingEndsIt(t *testing.T) {
+	m, procs := dockModel(t)
+	dockRun(m, "first")
+	dockRun(m, "second")
+	(*procs)[1].emit("alpha\nneedle\nomega\n")
+	untilDock(t, m, func() bool { return len(m.activeTab().lines) == 3 })
+
+	press(m, "t", "/")
+	typeText(m, "needle")
+	press(m, "enter")
+
+	assert.Equal(t, dockView, m.currentView())
+	assert.True(t, m.activeTab().pane.searching())
+	assert.Contains(t, m.filterPrompt(), "1 of 1")
+
+	press(m, "]")
+	assert.False(t, m.filter.active)
+	assert.False(t, m.dock.tabs[1].pane.searching())
+	assert.Equal(t, "first", m.activeTab().title)
+}
+
+// The dock keeps main's parent: esc goes back to main, whose keys are its list's again.
+func TestEscFromTheDockReturnsToMainWithItsParent(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "enter", "t")
+	require.Equal(t, dockView, m.currentView())
+
+	press(m, "u")
+	assert.Len(t, *procs, 1, "the dock doesn't take its parent's keys")
+
+	press(m, "esc")
+	assert.Equal(t, mainView, m.currentView())
+	assert.Equal(t, stacksView, m.mainParent)
+}
+
+func quits(cmd tea.Cmd) bool {
+	if cmd == nil {
+		return false
+	}
+
+	switch msg := cmd().(type) {
+	case tea.QuitMsg:
+		return true
+	case tea.BatchMsg:
+		for _, cmd := range msg {
+			if quits(cmd) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func TestQuitWithARunAsksThenInterruptsAndQuits(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u")
+
+	press(m, "q")
+	require.NotNil(t, m.topMenu())
+	assert.Contains(t, popupText(m), "Commands are still running")
+
+	press(m, "j", "enter")
+	assert.Nil(t, m.topMenu())
+	assert.True(t, m.dock.quitting)
+	assert.Equal(t, []syscall.Signal{syscall.SIGINT}, (*procs)[0].signals)
+
+	(*procs)[0].finish(errors.New("signal: interrupt"))
+	msg := <-m.inbox
+	for _, ok := msg.(dockExitMsg); !ok; _, ok = msg.(dockExitMsg) {
+		msg = <-m.inbox
+	}
+	_, cmd := m.Update(msg)
+	assert.True(t, quits(cmd), "quits once the last run has ended")
+}
+
+// A command that exits 0 on the SIGINT was still stopped, not done.
+func TestARunStoppedByDIsStoppedWhateverItsExit(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t", "d", "y")
+	tab := m.activeTab()
+
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(tab))
+
+	assert.Equal(t, runStopped, tab.state)
+	assert.Contains(t, dockText(m), "✗ stopped")
+}
+
+// Main entered from the dock by a click has the list for its parent, not the dock.
+func TestClickingMainFromTheDockLeavesTheDock(t *testing.T) {
+	m, _ := dockModel(t)
+	press(m, "u", "t")
+	require.Equal(t, dockView, m.currentView())
+
+	d := m.dims()[mainView]
+	m.click(mouseAt{x: (d.X0 + d.X1) / 2, y: (d.Y0 + d.Y1) / 2})
+
+	assert.Equal(t, mainView, m.currentView())
+	assert.Equal(t, stacksView, m.mainParent)
+	assert.NotContains(t, m.focus, dockView)
+
+	press(m, "esc")
+	assert.Equal(t, stacksView, m.currentView())
+}
+
+// From the dock, the palette marks a key read-only by the list under it, as it does from main.
+func TestThePaletteFromTheDockChecksTheListsRemote(t *testing.T) {
+	pinned := testStack(t, t.TempDir(), "shop", "api")
+	pinned.Remote = "pve01"
+	m := start(t, options{
+		compose: true, savedStacks: []*commands.ComposeStack{pinned}, remotes: pve01(),
+		configure: func(c *config.UserConfig) {
+			dockConfig(c)
+			c.Remotes = map[string]config.RemoteConfig{"pve01": {ReadOnly: true}}
+		},
+	}, 140, 40)
+	withFakeRuns(m)
+	press(m, "1")
+	require.Equal(t, stacksView, m.currentView())
+	dockRun(m, "up · shop")
+	press(m, "t")
+	require.Equal(t, dockView, m.currentView())
+
+	assert.Regexp(t, `run an incus command +read-only`, openPaletteWith(m, "run an incus command"))
+}
+
+// Wait stops what never ends on its own, and waits for the rest.
+func TestQuitWaitStopsAFollowingRun(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u")
+	follow := &dockSpec{verb: "logs", title: "logs · default", following: true}
+	run(m, m.runWatched(exec.Command("tail", "-f", "/dev/null"), "", "", follow, func([]daemonFailure) tea.Cmd { return nil }))
+	require.Len(t, *procs, 2)
+
+	press(m, "q", "enter")
+
+	assert.Empty(t, (*procs)[0].signals, "the verb is left to finish")
+	assert.Equal(t, []syscall.Signal{syscall.SIGINT}, (*procs)[1].signals)
+	assert.True(t, m.dock.quitting)
+}
+
+func TestTwoRunsKeepTheirOwnFooterStatus(t *testing.T) {
+	m, procs := dockModel(t)
+	dockRun(m, "up · default")
+	dockRun(m, "up · shop")
+	dockRun(m, "up · shop")
+
+	names := make([]string, 0, len(m.statuses))
+	for _, status := range m.statuses {
+		names = append(names, status.name)
+	}
+	assert.ElementsMatch(t, []string{"up · default", "up · shop", "up · shop #3"}, names)
+
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.dock.tabs[0]))
+	assert.Len(t, m.statuses, 2)
+}
+
+func TestTerminalModeStillRunsOnTheTerminal(t *testing.T) {
+	m, ran, _ := composeModel(t, options{})
+	procs := withFakeRuns(m)
+
+	press(m, "u")
+
+	assert.Len(t, *ran, 1)
+	assert.Empty(t, *procs)
+	assert.Empty(t, m.dock.tabs)
+}
+
+func TestBackupRestoreStaysOnTheTerminal(t *testing.T) {
+	m, ran, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+
+	run(m, m.backupRun(composeTarget{dir: m.selectedStack.Dir, project: "default"}, "restore", "20261215T120000"))
+
+	assert.Len(t, *ran, 1)
+	assert.Empty(t, *procs)
+}
+
+func TestOEditsTheConfigOnTheTerminalInDockMode(t *testing.T) {
+	t.Setenv("VISUAL", "myeditor")
+	m, _ := dockModel(t)
+	var ran []*exec.Cmd
+	m.runOnTerminal = func(cmd *exec.Cmd, _ func(error), then func(error) tea.Cmd) tea.Cmd {
+		ran = append(ran, cmd)
+		return then(nil)
+	}
+
+	press(m, "O")
+
+	assert.Len(t, ran, 1)
+	assert.Empty(t, m.dock.tabs)
+}
+
+func TestFitStripKeepsTheActiveTabWhole(t *testing.T) {
+	titles := []string{"up · alpha", "up · beta", "up · gamma", "up · delta"}
+
+	got, first := fitStrip(titles, 3, 100)
+	assert.Equal(t, titles, got)
+	assert.Equal(t, 0, first)
+
+	got, first = fitStrip(titles, 3, 20)
+	assert.Equal(t, []string{"up · g…", "up · delta"}, got)
+	assert.Equal(t, 2, first)
+
+	got, first = fitStrip(titles, 1, 30)
+	assert.Equal(t, 0, first)
+	assert.Equal(t, "up · beta", got[1])
+}
+
+func TestElapsed(t *testing.T) {
+	assert.Equal(t, "0:41", elapsed(41*time.Second))
+	assert.Equal(t, "12:05", elapsed(12*time.Minute+5*time.Second))
+	assert.Equal(t, "1:00:01", elapsed(time.Hour+time.Second))
+}
+
+// dockScreenRun is a finished run for the goldens: lines, then err, 41 seconds in.
+func dockScreenRun(t *testing.T, m *Model, title string, args []string, lines string, err error) {
+	t.Helper()
+
+	var procs []*fakeProcess
+	m.spawn = fakeSpawn(&procs)
+	clock := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return clock }
+
+	spec := &dockSpec{verb: strings.Fields(title)[0], title: title}
+	run(m, m.runWatched(exec.Command("incus-compose", args...), "", "", spec, func([]daemonFailure) tea.Cmd { return nil }))
+	require.Len(t, procs, 1)
+
+	tab := m.activeTab()
+	procs[0].emit(lines)
+	clock = clock.Add(41 * time.Second)
+	procs[0].finish(err)
+	untilDock(t, m, finished(tab))
+}
+
+func TestDockScreens(t *testing.T) {
+	failed := exec.Command("sh", "-c", "exit 1").Run()
+	up := func(t *testing.T, m *Model) {
+		t.Helper()
+		dockScreenRun(t, m, "up · shop", []string{"up", "--detach"},
+			"create network shop_default: done\ncreate instance shop-web-1: done\nstart instance shop-web-1: done\n", nil)
+	}
+	build := func(t *testing.T, m *Model) {
+		t.Helper()
+		dockScreenRun(t, m, "build · web", []string{"build", "web"}, "STEP 1/3: FROM alpine\nError: no such file: app.conf\n", failed)
+	}
+
+	cases := []struct {
+		golden        string
+		width, height int
+		runs          []func(*testing.T, *Model)
+		keys          []string
+	}{
+		{golden: "dock-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}},
+		{golden: "dock-two-tabs-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}},
+		{golden: "dock-full-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}, keys: []string{"+", "+", "t"}},
+		{golden: "dock-portrait-84x50", width: 84, height: 50, runs: []func(*testing.T, *Model){up}},
+		{golden: "dock-small-60x14", width: 60, height: 14, runs: []func(*testing.T, *Model){up}},
+		{
+			golden: "dock-strip-overflow-90x30", width: 90, height: 30,
+			runs: []func(*testing.T, *Model){
+				func(t *testing.T, m *Model) {
+					t.Helper()
+					for _, name := range []string{"storefront", "warehouse", "accounting", "monitoring"} {
+						dockScreenRun(t, m, "up · "+name, []string{"up", "--detach"}, "", nil)
+					}
+				},
+				build,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.golden, func(t *testing.T) {
+			m := start(t, options{fixture: true, configure: dockConfig}, tc.width, tc.height)
+			for _, run := range tc.runs {
+				run(t, m)
+			}
+			press(m, tc.keys...)
+
+			assertGolden(t, tc.golden, goldenScreen(m))
+		})
+	}
+}

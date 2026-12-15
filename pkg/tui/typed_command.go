@@ -148,7 +148,7 @@ func (m *Model) runTyped(cmd *exec.Cmd, line string, history config.History, rem
 		project = stack.project
 	}
 
-	return m.runWatched(cmd, remote, project, func(failures []daemonFailure) tea.Cmd {
+	return m.runWatched(cmd, remote, project, nil, func(failures []daemonFailure) tea.Cmd {
 		if stack != nil {
 			m.stackCache.forget(stack.dir)
 		}

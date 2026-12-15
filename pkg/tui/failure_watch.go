@@ -183,10 +183,26 @@ type watchReadyMsg struct {
 	start func() tea.Cmd
 }
 
-// runWatched runs cmd, then gets what failed in project on remote while it ran, if cmd failed too.
-func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, then func(failures []daemonFailure) tea.Cmd) tea.Cmd {
+// runWatched runs cmd, then gets what failed in project on remote while it
+// ran, if cmd failed too; in the dock if spec allows and the config says so.
+func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec, then func(failures []daemonFailure) tea.Cmd) tea.Cmd {
 	if len(cmd.Args) > 0 && slices.Contains(followingVerbs, cliVerb(cmd.Args[1:])) {
 		return m.runOnTerminal(cmd, nil, func(error) tea.Cmd { return then(nil) })
+	}
+
+	var tab *dockTab
+	if spec != nil {
+		inDock := !spec.terminal && m.dockRuns()
+		if refusal := m.dockRefusal(spec, inDock); refusal != "" {
+			m.openError(refusal)
+			return nil
+		}
+
+		if inDock {
+			tab = m.openTab(spec, cmd)
+			// The dock shows what failed itself.
+			tab.then = func() tea.Cmd { return then(nil) }
+		}
 	}
 
 	command, covered := m.incus, false
@@ -212,6 +228,17 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, then func(fail
 			stopListening()
 		}
 
+		if tab != nil {
+			return m.startRun(tab, cmd, func(runErr error) []daemonFailure {
+				after(runErr)
+				if runErr == nil {
+					return nil
+				}
+
+				return failures
+			})
+		}
+
 		return m.runOnTerminal(cmd, after, func(runErr error) tea.Cmd {
 			// The terminal may not have been released, and after not run.
 			watch.stop(0)
@@ -230,15 +257,20 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, then func(fail
 		})
 	}
 
-	switch {
-	case covered:
-		return run(func() {})
-	case command == nil:
-		watch.stop(0)
-		return run(func() {})
+	var spin tea.Cmd
+	if tab != nil {
+		spin = m.spin()
 	}
 
-	return func() tea.Msg {
+	switch {
+	case covered:
+		return tea.Batch(spin, run(func() {}))
+	case command == nil:
+		watch.stop(0)
+		return tea.Batch(spin, run(func() {}))
+	}
+
+	return tea.Batch(spin, func() tea.Msg {
 		stopListening, ok := listenForFailures(command, project, watch)
 		if !ok {
 			watch.stop(0)
@@ -246,7 +278,7 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, then func(fail
 		}
 
 		return watchReadyMsg{start: func() tea.Cmd { return run(stopListening) }}
-	}
+	})
 }
 
 func listenForFailures(command *commands.IncusCommand, project string, watch *failureWatch) (func(), bool) {
@@ -280,10 +312,14 @@ func (m *Model) showFailures(failures []daemonFailure, remote string) {
 		return
 	}
 
+	m.openError(strings.Join(m.failureMessages(failures, remote), "\n\n"))
+}
+
+func (m *Model) failureMessages(failures []daemonFailure, remote string) []string {
 	messages := make([]string, len(failures))
 	for i, failure := range failures {
 		messages[i] = m.onRemote(failure.what, remote) + ": " + failure.err
 	}
 
-	m.openError(strings.Join(messages, "\n\n"))
+	return messages
 }

@@ -51,6 +51,11 @@ func (m *Model) dimensions(width, height int, information, appStatus string) map
 
 	sideWeight, mainWeight := m.midSectionWeights()
 
+	mainBox := &boxlayout.Box{Window: mainView, Weight: mainWeight}
+	if len(m.dock.tabs) > 0 {
+		mainBox = &boxlayout.Box{Direction: boxlayout.ROW, Weight: mainWeight, ConditionalChildren: m.mainChildren}
+	}
+
 	direction := boxlayout.COLUMN
 	if width <= 84 && height > 45 {
 		direction = boxlayout.ROW
@@ -69,7 +74,7 @@ func (m *Model) dimensions(width, height int, information, appStatus string) map
 				Weight:    1,
 				Children: []*boxlayout.Box{
 					{Direction: boxlayout.ROW, Weight: sideWeight, ConditionalChildren: m.sideChildren},
-					{Window: mainView, Weight: mainWeight},
+					mainBox,
 				},
 			},
 			{Direction: boxlayout.COLUMN, Size: infoSize, Children: m.infoChildren(information, appStatus)},
@@ -82,7 +87,7 @@ func (m *Model) dimensions(width, height int, information, appStatus string) map
 func (m *Model) mainFocused() bool {
 	view := m.currentStaticView()
 
-	return view == mainView || view == filterView && m.filter.search
+	return view == mainView || view == dockView || view == filterView && m.filter.search
 }
 
 func (m *Model) midSectionWeights() (int, int) {

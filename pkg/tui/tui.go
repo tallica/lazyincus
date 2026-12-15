@@ -3,9 +3,11 @@ package tui
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -144,6 +146,11 @@ type Model struct {
 	runIncus func(*exec.Cmd) (string, error)
 	// runOnTerminal runs a compose or backup verb on the terminal; tests record it.
 	runOnTerminal func(cmd *exec.Cmd, after func(error), then func(error) tea.Cmd) tea.Cmd
+	// spawn starts a run in the dock; tests stand in a process of their own.
+	spawn func(cmd *exec.Cmd, out io.Writer) (process, error)
+	dock  dock
+	// now is the dock's clock; tests stop it.
+	now func() time.Time
 	// completeIncus is the incus CLI's completion for :; tests stand in for it.
 	completeIncus func(remote string, args []string, word string) (commands.Completion, error)
 	// openFile opens a path with the OS; tests stand in for it.
@@ -171,6 +178,9 @@ func NewModel(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i
 		filter:           filter{input: newEditorInput()},
 		inbox:            make(chan tea.Msg, inboxSize),
 		failures:         &failureWatches{},
+		spawn:            spawnProcess,
+		dock:             dock{done: make(chan struct{}), coalesce: runCoalesce},
+		now:              time.Now,
 		cancelMain:       func() {},
 		streamEvents:     true,
 		runIncus:         osCommand.RunExecutableWithOutput,
@@ -233,6 +243,7 @@ func Run(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i18n.T
 	stop()
 	m.stopEvents()
 	m.cancelMain()
+	m.stopRuns()
 
 	return err
 }
@@ -287,6 +298,7 @@ func (m *Model) fitViews() {
 	m.layout = m.dims()
 	m.fitLists()
 	m.fitMain()
+	m.fitDock()
 	m.fitFilter()
 	m.fitPopups()
 }
@@ -400,6 +412,15 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case execDoneMsg:
 		return m.onExecDone(msg)
 
+	case dockOutputMsg:
+		m.onDockOutput(msg)
+
+	case dockExitMsg:
+		return m.onDockExit(msg)
+
+	case dockKillMsg:
+		m.onDockKill(msg)
+
 	case completedMsg:
 		m.onCompleted(msg)
 
@@ -432,6 +453,11 @@ func (m *Model) queue(cmd tea.Cmd) {
 }
 
 func (m *Model) quit() tea.Cmd {
+	if m.runningTabs() > 0 {
+		m.quitWhileRunning()
+		return nil
+	}
+
 	if m.cfg.UserConfig.ConfirmOnQuit {
 		m.openConfirmation("", m.tr.ConfirmQuit, func() tea.Cmd { return tea.Quit })
 		return nil
@@ -458,6 +484,11 @@ func (m *Model) jumpToTopMain() {
 }
 
 func (m *Model) enterMain() {
+	// From the dock, main's parent is the list under it, not the dock.
+	if m.currentView() == dockView {
+		m.focus = slices.DeleteFunc(m.focus, func(view string) bool { return view == dockView })
+	}
+
 	parent := m.currentView()
 	// From main, enter is its parent's, passed on: main isn't its own parent.
 	if parent == mainView {

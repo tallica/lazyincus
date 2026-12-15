@@ -65,7 +65,7 @@ func (m *Model) paletteTab() tea.Cmd {
 
 // paletteItems: a row per action, then unless scoped per item.
 func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
-	scopes := map[string]string{"": m.tr.CommandPaletteGlobal, mainView: m.tr.MainTitle}
+	scopes := map[string]string{"": m.tr.CommandPaletteGlobal, mainView: m.tr.MainTitle, dockView: m.tr.DockTitle}
 	for _, p := range m.visiblePanels() {
 		scopes[p.name] = p.title()
 	}
@@ -83,7 +83,7 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 			return
 		}
 
-		if view == mainView {
+		if view == mainView || view == dockView {
 			view = sideView
 		}
 
