@@ -346,10 +346,11 @@ What the keys run on a service's own row, each of them `incus-compose
   OCI image, which has no console to attach to
 
 A verb that fails on the daemon — a start whose published port is taken,
-say — leaves incus-compose's account in its dock tab, or on the terminal
-with `gui.commandOutput: terminal`, where once you're back an Error popup
-gives the daemon's reason. `M` gets none: anything failing while it
-follows is someone else's.
+say — leaves incus-compose's account, and the daemon's reason, in its
+dock tab, or in the Error popup when the dock isn't drawn. With
+`gui.commandOutput: terminal` the account stays on the terminal, and once
+you're back an Error popup gives the daemon's reason. `M` gets none:
+anything failing while it follows is someone else's.
 
 On a **replica's** row, the keys that can mean one instance do: `S`, `s`,
 `r` and `p` start, stop, restart and freeze that replica, `d` deletes it —
