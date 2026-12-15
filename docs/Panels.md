@@ -62,8 +62,9 @@ dock](#the-command-dock)'s `/` searches its tab on show.
 With `gui.commandOutput: dock` ([Config.md](Config.md#gui)), the compose
 and backup verbs, `G`'s recreate included, run in a pane under the main
 panel instead of taking the terminal, so lazyincus stays usable while they
-do, and so does `M`, which follows the logs. Typed `:` and `;` lines,
-shells and editors still take the terminal.
+do, and so does `M`, which follows the logs, and a typed `;` line whose
+verb is known to end on its own ([Typed commands](#typed-commands)).
+Typed `:` lines, shells and editors still take the terminal.
 
 Each run is a tab, titled with its verb and target as it started - `up ·
 shop`, with `@remote` for a stack on another remote than the session's -
@@ -145,6 +146,18 @@ compose verbs are, down to the Error popup when one fails on the daemon
 ([Services](#services)). On a service the prompt holds ` <service>` with the
 cursor before it: most verbs take the service last, and the few that
 don't - `config` - lose it to a delete.
+
+With `gui.commandOutput: dock`, a `;` line runs in [the
+dock](#the-command-dock), titled as typed, when its verb ends on its own
+and asks nothing: `ps`, `list`, `config`, `version`, `start`, `stop`,
+`restart`, `kill`, `pause`, `unpause`, `down`, `pull`, `build`, `logs`,
+`up` with `-d`, and `backup create`, `list`, `delete`, `verify`, or
+`restore` with `--yes`. The verb is found past incus-compose's global
+flags and their values. Anything else keeps the terminal: an attached
+`up`, `exec`, `run`, an alias, or a flag lazyincus doesn't know before
+the verb or among `up`'s. Either way the dock's one run per stack holds
+for the line, except `logs -f` and `exec`. `:` lines always take the
+terminal: the `incus` CLI, aliases included, is too wide to sort.
 
 `tab` completes the word before the cursor. For `:` it asks the `incus`
 CLI, through cobra's `__complete`, on the panel's remote - so the verbs,

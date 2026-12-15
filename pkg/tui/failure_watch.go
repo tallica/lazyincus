@@ -187,7 +187,7 @@ type watchReadyMsg struct {
 // ran, if cmd failed too; in the dock if spec allows and the config says so.
 func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec, then func(failures []daemonFailure) tea.Cmd) tea.Cmd {
 	inDock := spec != nil && m.dockRuns()
-	if len(cmd.Args) > 0 && slices.Contains(followingVerbs, cliVerb(cmd.Args[1:])) && (!inDock || !spec.following) {
+	if len(cmd.Args) > 0 && slices.Contains(followingVerbs, cliVerb(cmd.Args[1:])) && !inDock {
 		return m.runOnTerminal(cmd, nil, func(error) tea.Cmd { return then(nil) })
 	}
 

@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -373,4 +374,146 @@ func TestAnUnreadableHistoryLeavesThePromptWorking(t *testing.T) {
 
 	require.NotNil(t, m.topPrompt())
 	assert.Equal(t, "--project "+m.instances.selected().Project+" ", m.topPrompt().input.Value())
+}
+
+// Only a verb known to end without a terminal goes to the dock: a missed
+// attached up there would be torn down by d.
+func TestComposeLine(t *testing.T) {
+	for _, tc := range []struct {
+		line      string
+		verb      string
+		following bool
+		dock      bool
+	}{
+		{line: "ps", verb: "ps", dock: true},
+		{line: "restart web", verb: "restart", dock: true},
+		{line: "up -d", verb: "up", dock: true},
+		{line: "up web --detach", verb: "up", dock: true},
+		{line: "-f prod.yml up -d", verb: "up", dock: true},
+		{line: "--file=prod.yml up --pull never -d", verb: "up", dock: true},
+		{line: "backup create", verb: "backup create", dock: true},
+		{line: "backup restore 1 --yes", verb: "backup restore", dock: true},
+		{line: "logs web", verb: "logs", dock: true},
+		{line: "logs -f web", verb: "logs", following: true, dock: true},
+		{line: "logs --follow", verb: "logs", following: true, dock: true},
+
+		{line: "up", verb: "up"},
+		{line: "-f prod.yml up", verb: "up"},
+		{line: "up --pull -d", verb: "up"},
+		{line: "up --someday -d", verb: "up"},
+		{line: "up -- -d", verb: "up"},
+		{line: "up -d --detach=false", verb: "up"},
+		{line: "exec web sh", verb: "exec"},
+		{line: "run web", verb: "run"},
+		{line: "events", verb: "events"},
+		{line: "top", verb: "top"},
+		{line: "dns down", verb: "dns"},
+		{line: "dns logs -f", verb: "dns"},
+		{line: "incus exec c1", verb: "incus"},
+		{line: "backup restore 1", verb: "backup restore"},
+		{line: "backup", verb: "backup"},
+		{line: "ls", verb: "ls"},
+		{line: "frobnicate", verb: "frobnicate"},
+		{line: "--unknown ps"},
+		{line: "-f"},
+	} {
+		verb, following, dock := composeLine(strings.Fields(tc.line))
+		assert.Equal(t, tc.verb, verb, tc.line)
+		assert.Equal(t, tc.following, following, tc.line)
+		assert.Equal(t, tc.dock, dock, tc.line)
+	}
+}
+
+func TestATypedComposeLineRunsInTheDock(t *testing.T) {
+	m, ran, loads := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+	before := *loads
+
+	press(m, ";")
+	typeText(m, "-f compose.yaml up -d")
+	press(m, "enter")
+
+	assert.Empty(t, *ran)
+	require.Len(t, *procs, 1)
+	tab := m.activeTab()
+	require.NotNil(t, tab)
+	assert.Equal(t, "-f compose.yaml up -d", tab.title)
+	assert.NotEmpty(t, tab.lock)
+
+	lines, err := m.cfg.LoadHistory(config.ComposeHistory)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"-f compose.yaml up -d"}, lines)
+
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(tab))
+	assert.Greater(t, *loads, before, "the stack's config is read again")
+}
+
+func TestATypedComposeLineTheDockDoesntKnowRunsOnTheTerminal(t *testing.T) {
+	m, ran, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+
+	press(m, ";")
+	typeText(m, "up")
+	press(m, "enter")
+
+	require.Len(t, *ran, 1)
+	assert.Equal(t, []string{"incus-compose", "up"}, (*ran)[0].Args)
+	assert.Empty(t, *procs)
+}
+
+func TestATypedComposeLineOnABusyStackIsRefused(t *testing.T) {
+	m, ran, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+	press(m, "u")
+	require.Len(t, *procs, 1)
+
+	for _, line := range []string{"restart", "up"} {
+		press(m, ";")
+		typeText(m, line)
+		press(m, "enter")
+
+		assert.Contains(t, popupText(m), "`up` is still running on default", line)
+		press(m, "esc")
+	}
+	assert.Len(t, *procs, 1)
+	assert.Empty(t, *ran)
+
+	press(m, ";")
+	typeText(m, "logs -f")
+	press(m, "enter")
+
+	require.Len(t, *procs, 2, "following takes no lock")
+	assert.True(t, m.activeTab().following)
+	assert.Empty(t, m.activeTab().lock)
+}
+
+func TestATypedIncusLineStaysOnTheTerminalInDockMode(t *testing.T) {
+	m := start(t, options{configure: dockConfig}, 140, 40)
+	var ran []*exec.Cmd
+	m.runOnTerminal = finishing(&ran)
+	procs := withFakeRuns(m)
+
+	press(m, ":")
+	typeText(m, "list")
+	press(m, "enter")
+
+	require.Len(t, ran, 1)
+	assert.Equal(t, "list", ran[0].Args[len(ran[0].Args)-1])
+	assert.Empty(t, *procs)
+}
+
+// logs without -f ends, so it runs in the dock and holds the stack.
+func TestATypedLogsLineRunsInTheDock(t *testing.T) {
+	m, ran, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+
+	press(m, ";")
+	typeText(m, "logs")
+	press(m, "enter")
+
+	assert.Empty(t, *ran)
+	require.Len(t, *procs, 1)
+	assert.False(t, m.activeTab().following)
+	assert.NotEmpty(t, m.activeTab().lock)
 }

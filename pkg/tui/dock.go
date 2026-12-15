@@ -151,7 +151,10 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		name = target.service
 	}
 
-	title := verb + " · " + name
+	return m.stackSpec(target, verb, verb+" · "+name, len(args) > 0 && slices.Contains(followingVerbs, args[0]))
+}
+
+func (m *Model) stackSpec(target composeTarget, verb, title string, following bool) *dockSpec {
 	remote := target.remote
 	if m.onSessionRemote(remote) {
 		remote = m.incus.RemoteName()
@@ -165,7 +168,7 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 		stack:     m.onRemote(target.project, remote),
 		remote:    remote,
 		lock:      remote + "\x00" + target.dir,
-		following: len(args) > 0 && slices.Contains(followingVerbs, args[0]),
+		following: following,
 	}
 	if spec.following {
 		spec.lock = ""
