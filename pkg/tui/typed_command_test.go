@@ -247,6 +247,20 @@ func TestTypedComposeCommandOffersTheService(t *testing.T) {
 	assert.Equal(t, []string{"logs web"}, lines)
 }
 
+// A line that names the service it was typed on is titled as typed, as the key's tab would be.
+func TestATypedLineOnAServiceKeepsItsTitle(t *testing.T) {
+	m, _, _ := composeModel(t, options{configure: dockConfig})
+	withFakeRuns(m)
+
+	press(m, "2", ";")
+	typeText(m, "restart")
+	press(m, "enter")
+
+	tab := m.activeTab()
+	require.NotNil(t, tab)
+	assert.Equal(t, "restart web", tab.title)
+}
+
 func TestTypedComposeCommandOnAStackOffersNoService(t *testing.T) {
 	m, _, _ := composeModel(t, options{})
 
@@ -437,7 +451,7 @@ func TestATypedComposeLineRunsInTheDock(t *testing.T) {
 	require.Len(t, *procs, 1)
 	tab := m.activeTab()
 	require.NotNil(t, tab)
-	assert.Equal(t, "-f compose.yaml up -d", tab.title)
+	assert.Equal(t, "-f compose.yaml up -d default", tab.title, "named after the stack, as u's tab is")
 	assert.NotEmpty(t, tab.lock)
 
 	lines, err := m.cfg.LoadHistory(config.ComposeHistory)

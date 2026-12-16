@@ -152,7 +152,12 @@ func (m *Model) runTyped(cmd *exec.Cmd, line string, history config.History, rem
 		verb, following, dock := composeLine(cmd.Args[1:])
 		following = following || !dock && slices.Contains(followingVerbs, verb)
 
-		spec = m.stackSpec(*stack, verb, strings.TrimSpace(line), following)
+		title := strings.TrimSpace(line)
+		if stack.service == "" || !slices.Contains(cmd.Args[1:], stack.service) {
+			title += " " + stack.project
+		}
+
+		spec = m.stackSpec(*stack, verb, title, following)
 		if !dock {
 			if refusal := m.dockRefusal(spec, false); refusal != "" {
 				m.openError(refusal)

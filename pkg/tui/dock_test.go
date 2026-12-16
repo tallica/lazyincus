@@ -394,7 +394,7 @@ func TestTwoRunsKeepTheirOwnFooterStatus(t *testing.T) {
 	for _, status := range m.statuses {
 		names = append(names, status.name)
 	}
-	assert.ElementsMatch(t, []string{"up default", "up shop", "up shop #3"}, names)
+	assert.ElementsMatch(t, []string{"up default", "up shop", "up shop #2"}, names)
 
 	(*procs)[0].finish(nil)
 	untilDock(t, m, finished(m.dock.tabs[len(m.dock.tabs)-1]))
@@ -453,7 +453,30 @@ func TestStripLabelsNumberOnlyTabsTitledAlike(t *testing.T) {
 	for i := range m.dock.tabs {
 		labels[i] = m.stripLabel(i)
 	}
-	assert.Equal(t, []string{"logs", "up web #3", "up web #2", "up shop"}, labels, "newest first")
+	assert.Equal(t, []string{"logs", "up web #2", "up web #1", "up shop"}, labels, "newest first")
+}
+
+// A number counts the open tabs titled alike, not every run so far.
+func TestStripNumbersCountOnlyOpenTabs(t *testing.T) {
+	m, procs := dockModel(t)
+	dockRun(m, "up shop")
+	dockRun(m, "up shop")
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.dock.tabs[1]))
+	m.removeTab(1)
+	(*procs)[1].finish(nil)
+	untilDock(t, m, finished(m.dock.tabs[0]))
+	m.removeTab(0)
+
+	dockRun(m, "up web")
+	dockRun(m, "up shop")
+	dockRun(m, "up shop")
+
+	labels := make([]string, len(m.dock.tabs))
+	for i := range m.dock.tabs {
+		labels[i] = m.stripLabel(i)
+	}
+	assert.Equal(t, []string{"up shop #2", "up shop #1", "up web"}, labels)
 }
 
 func TestElapsed(t *testing.T) {

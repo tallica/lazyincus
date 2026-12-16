@@ -61,7 +61,9 @@ type dockSpec struct {
 // and touch only out, notifier, proc and exited.
 type dockTab struct {
 	dockSpec
-	id      int
+	id int
+	// n numbers it among the open tabs titled alike.
+	n       int
 	command string
 	state   runState
 	// code is the exit status, signal the signal that ended it, if one did.
@@ -206,9 +208,15 @@ func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 		command:  utils.ColoredString("+ "+strings.Join(cmd.Args, " "), color.FgBlue),
 		started:  m.now(),
 		status:   spec.title,
+		n:        1,
+	}
+	for _, o := range m.dock.tabs {
+		if o.title == tab.title {
+			tab.n = max(tab.n, o.n+1)
+		}
 	}
 	if slices.ContainsFunc(m.statuses, func(status appStatus) bool { return status.name == tab.status }) {
-		tab.status = fmt.Sprintf("%s #%d", spec.title, tab.id)
+		tab.status = fmt.Sprintf("%s #%d", spec.title, tab.n)
 	}
 	tab.pane.begin(false, true)
 	tab.pane.rerender(tab.content(m))
@@ -664,7 +672,7 @@ func (m *Model) stripLabel(i int) string {
 	tab := m.dock.tabs[i]
 	same := func(o *dockTab) bool { return o != tab && o.title == tab.title }
 	if slices.ContainsFunc(m.dock.tabs, same) {
-		return fmt.Sprintf("%s #%d", tab.title, tab.id)
+		return fmt.Sprintf("%s #%d", tab.title, tab.n)
 	}
 
 	return tab.title
