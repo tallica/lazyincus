@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
+
 ### Changed
+- Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.
+- `M` follows logs in a dock tab, stopped with `d`.
+- Typed `;` lines run in the dock when lazyincus knows the verb needs no terminal.
+- Restoring a backup asks first in lazyincus, since there's no terminal for incus-compose's own prompt.
 - On Incus 6.0, which can't run OCI images, Stacks and Services are hidden and the footer says `no OCI, no stacks`.
 - Built against the Incus 7.7 client (v7.7.0).
 

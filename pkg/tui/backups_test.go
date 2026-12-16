@@ -158,6 +158,31 @@ func TestRestoreOffersTheWholeStack(t *testing.T) {
 	require.Len(t, *ran, 1)
 	args := (*ran)[0].Args
 	assert.Equal(t, []string{"backup", "restore", "2026-09-21T06:00:00Z"}, args[len(args)-3:])
+	assert.Empty(t, m.popups)
+}
+
+// Without a terminal for incus-compose's own prompt, the dock asks in the app and passes --yes.
+func TestRestoreAsksBeforeRunningInTheDock(t *testing.T) {
+	backups := []*commands.ComposeBackup{testBackup("2026-09-21T06:00:00Z", "nightly", "db")}
+	m, ran, _ := composeModel(t, options{configure: dockConfig})
+	procs := withFakeRuns(m)
+	m.loadBackups = func(*commands.IncusCommand, string) ([]*commands.ComposeBackup, error) { return backups, nil }
+	run(m, refresh(m.fetchBackups()))
+
+	press(m, "B", "r", "enter")
+	require.Len(t, m.popups, 1)
+	assert.Contains(t, m.popups[0].message, "This overwrites every volume of")
+	assert.Contains(t, m.popups[0].message, "nightly")
+	assert.Empty(t, *procs)
+
+	press(m, "n")
+	assert.Empty(t, *procs)
+
+	press(m, "r", "enter", "y")
+	require.Len(t, *procs, 1)
+	assert.Empty(t, *ran)
+	args := (*procs)[0].cmd.Args
+	assert.Equal(t, []string{"backup", "restore", "2026-09-21T06:00:00Z", "--yes"}, args[len(args)-4:])
 }
 
 // B goes to the Backups tab even when Snapshots was the last of the two on show.

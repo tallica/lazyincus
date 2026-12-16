@@ -180,12 +180,13 @@ func (m *Model) focusView(name string) {
 	}
 
 	m.popups = nil
-	if m.currentStaticView() == mainView && name != mainView && (name != filterView || !m.filter.search) {
+	// Main's parent stays for the dock, which esc returns from to main.
+	if m.currentStaticView() == mainView && name != mainView && name != dockView && (name != filterView || !m.filter.search) {
 		m.mainParent = ""
 	}
 
 	if m.isSideView(name) {
-		m.focus = nil
+		m.focus, m.mainParent = nil, ""
 		if window := m.windowOf(name); window != name {
 			m.activeViews[window] = name
 		}

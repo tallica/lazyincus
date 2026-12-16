@@ -1,0 +1,40 @@
+╭─[1]─Instances───────────────────────────────╮╭─Info - Logs - Config - Env - Top──────────────────────────────────────────────────────────╮
+│a-name-long-enough-to-be-cut-off running   c…││Remote:       fake                                                                         ▐
+│web                              running   c…││Project:      default                                                                      ▐
+│db                               stopped   c…││Name:         a-name-long-enough-to-be-cut-off                                             ▐
+│                                             ││Status:       running                                                                      ▐
+│                                             ││Type:         container                                                                    ▐
+│                                             ││Image:        Alpine 3.22 amd64                                                            ▐
+│                                             ││Architecture: x86_64                                                                       ▐
+│                                             ││IPv4:         192.0.2.144                                                                  ▐
+│                                             ││Snapshots:    0                                                                            ▐
+│                                             ││                                                                                           ▐
+│                                             ││                                                                                           ▐
+╰─────────────────────────────────────────────╯│CPU:          N/A                                                                          ▐
+╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│Memory:       N/A                                                                          ▐
+│                                             ││Processes:    12                                                                           ▐
+│                                             ││                                                                                           ▐
+│                                             ││Disk:                                                                                      ▐
+│                                             ││  (no disk usage reported)                                                                 ▐
+│                                             ││                                                                                           ▐
+│                                             ││Network:                                                                                   ▐
+│                                             ││  eth0:                                                                                    ▐
+│                                             ││    Type:                                                                                  │
+│                                             ││    State:                                                                                 │
+│                                             ││    Host interface: veth144                                                                │
+│                                             ││    MTU:        0                                                                          │
+╰─────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────╯
+╭─[3]─Images - Volumes - Networks - Profiles──╮╭─up shop────────────────────────────────────────────────────────────────────── ✓ 0:41 ─────╮
+│Alpine 3.22 amd64 2 0123456789ab 3.00MiB  20…││+ incus-compose up --detach                                                                │
+│Debian 13 amd64   0 fedcba987654 90.00MiB ne…││create network shop_default: done                                                          │
+│                                             ││create instance shop-web-1: done                                                           │
+│                                             ││start instance shop-web-1: done                                                            │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────╯
+PgUp/PgDn: scroll, q: quit, t: dock, x: menu, ← → ↑ ↓: navigate                                       Incus v7.4 (fake/all projects) ●  test

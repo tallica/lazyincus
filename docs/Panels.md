@@ -54,7 +54,69 @@ switched to keeps its matches. The prompt is the filter's bottom line, so a
 list filter still applied is cleared by it, as the command palette clears
 one. Starting a search stops the panel following new output, as scrolling
 up does. Focus leaving the main panel ends the search. A list's own filter,
-`/` on a list, matches its rows' text the same way.
+`/` on a list, matches its rows' text the same way, and the [command
+dock](#the-command-dock)'s `/` searches its tab on show.
+
+## The command dock
+
+By default (`gui.commandOutput: dock`, [Config.md](Config.md#gui)), the
+compose and backup verbs, `G`'s recreate included, run in a pane under the
+main panel instead of taking the terminal, so lazyincus stays usable while
+they do, and so does `M`, which follows the logs, and a typed `;` line
+whose verb is known to end on its own ([Typed commands](#typed-commands)).
+Typed `:` lines, shells and editors still take the terminal, and
+`gui.commandOutput: terminal` sends everything there.
+
+Each run is a tab, newest first, titled with its verb and target as it
+started - `up shop`, with `@remote` for a stack on another remote than the
+session's, and numbered among the open tabs that share its title - and
+shown at once, the focus staying where it was. The tab on show says how
+its run is going on the frame's right: `running 0:12`, `stopping`,
+`✓ 0:41`, `✗ exit 1` or `✗ stopped`, and `✓ stopped` for a log follow,
+which only ends that way; the footer has a spinner per run going. A tab
+starts with the command line, then what the command writes, stdout and
+stderr together, following new output while scrolled to the bottom. The
+command runs with no terminal: incus-compose prints its plain progress,
+escape sequences are stripped, a lone `\r` overwrites its line, a line is
+cut at 4 KiB, and a tab keeps its last 5 000 lines. The strip keeps the
+tab on show whole, cutting or dropping the others.
+
+The dock takes a third of the column, from 5 to 15 rows, and two thirds
+while focused; 3 rows, the strip and the last line, in a column under 11;
+and nothing in one under 8, the footer's spinner being all that's left. In
+full screen (`+`) it's the whole column while focused, and hidden while
+main is.
+
+`t` focuses it, while it has a tab, as the footer says, and `esc` goes
+back: from main, to main, still showing its list's tab. `[` and `]` switch
+tabs, the scroll keys scroll the one on show, and `/`, `n` and `N` search
+it; switching tabs ends the search. The dock doesn't take its parent's
+keys, so `u` there doesn't run `up` again: `x` lists its own.
+
+`d` on a running verb asks first, then sends SIGINT to its process group,
+which holds whatever the command started too; operations already sent to
+the daemon carry on. SIGKILL follows 5 seconds later, or on another `d`.
+A following run, `M`'s logs, never ends on its own: `d` stops it without
+asking, it takes no stack lock, and nothing is gathered from the daemon
+for it. On a finished tab, `d` closes it, and the dock goes with the last
+tab.
+
+One run per stack at a time: incus-compose has no lock of its own, so a
+second verb on a stack with one going is refused, naming the verb, until
+it ends. Different stacks run side by side, up to 8 at once; a finished
+tab stays until closed, or until a new run needs its place. The lock only
+holds within one lazyincus.
+
+A verb that fails on the daemon gets its errors written into its tab, as
+the [Services](#services) panel gathers them, and the footer says so for a
+few seconds; the Error popup opens only when the dock can't be seen. A
+non-zero exit with nothing failing on the daemon shows only in the tab's
+status.
+
+Quitting with a run going always asks: wait for the runs to end, stopping
+those that never would on their own, or interrupt them all, as `d` does,
+and quit once they've gone. A hangup or SIGTERM interrupts what is still
+running too, killing what remains after 5 seconds.
 
 ## Typed commands
 
@@ -88,6 +150,19 @@ compose verbs are, down to the Error popup when one fails on the daemon
 ([Services](#services)). On a service the prompt holds ` <service>` with the
 cursor before it: most verbs take the service last, and the few that
 don't - `config` - lose it to a delete.
+
+In the default dock mode, a `;` line runs in [the
+dock](#the-command-dock) when its verb ends on its own and asks nothing:
+`ps`, `list`, `config`, `version`, `start`, `stop`, `restart`, `kill`,
+`pause`, `unpause`, `down`, `pull`, `build`, `logs`, `up` with `-d`, and
+`backup create`, `list`, `delete`, `verify`, or `restore` with `--yes`.
+The verb is found past incus-compose's global flags and their values.
+Anything else keeps the terminal: an attached `up`, `exec`, `run`, an
+alias, or a flag lazyincus doesn't know before the verb or among `up`'s.
+Either way the dock's one run per stack holds for the line, except `logs
+-f` and `exec`. Its tab is titled as typed, followed by the stack's name
+unless the line names the service it was typed on. `:` lines always take
+the terminal: the `incus` CLI, aliases included, is too wide to sort.
 
 `tab` completes the word before the cursor. For `:` it asks the `incus`
 CLI, through cobra's `__complete`, on the panel's remote - so the verbs,
@@ -425,8 +500,9 @@ user sees. `composeRun` is all of them, run in the service's stack
 directory (`ComposeCmd`) with `INCUS_REMOTE` naming the stack's remote,
 and refreshes the instances, stacks and services panels once the
 subprocess returns rather than waiting for the poll. A verb that exits
-non-zero gets an Error popup with the error of each operation that failed
-in the stack's project meanwhile, as the event stream reported it
+non-zero gets an Error popup, or in the [command
+dock](#the-command-dock) its tab, with the error of each operation that
+failed in the stack's project meanwhile, as the event stream reported it
 (`failureWatch`), after a moment for one that trails the verb's exit:
 with a terminal on stdout, incus-compose writes its own errors there among
 its progress, out of lazyincus's reach. A stack on another remote, in a
@@ -436,8 +512,9 @@ verb runs - on another remote, if lazyincus is connected to it by then.
 `logs` and `exec` are excepted, by key or typed: they can run until
 interrupted, so a failure meanwhile is some other client's. A failure that
 never reached the daemon - `up` waiting on ic-healthd - leaves only the
-terminal's account, unless `gui.returnImmediately` skips the prompt that
-keeps it on screen: then the popup names the command and how it exited.
+account in its dock tab, with `✗ exit N`. On the terminal it's that
+account alone, unless `gui.returnImmediately` skips the prompt that keeps
+it on screen: then the popup names the command and how it exited.
 `s`, `d` and `f` confirm, `U` asks which kind of recreate and then confirms,
 `G` its checklist and then confirms, `S`/`r`/`u`/`p`/`b`/`g` don't —
 same rule as the instances panel.
@@ -827,8 +904,9 @@ the same, so `composeJSON` keeps stdout, the JSON, apart from stderr, the
 log lines that become the error. The Info tab pairs each volume with the
 one holding its restore points and what `verify` said of it.
 
-The verbs hand the terminal to incus-compose, the way the Services panel's
-do, so its own progress and refusals are what you read:
+The verbs hand the terminal to incus-compose, or run in the [command
+dock](#the-command-dock), the way the Services panel's do, so its own
+progress and refusals are what you read:
 
 - `n` asks for a name, which can be left empty, then whether to stop the
   stack for it. Without `--live`, `backup create` stops the services,
@@ -839,10 +917,10 @@ do, so its own progress and refusals are what you read:
   (`--keep-last`), confirming how many go first, counted off the list.
 - `r` restores the whole stack, or one service's volumes, from a menu
   listing the services that mount a named volume - the Services panel's
-  selection first. lazyincus asks nothing: `restore` asks before it
-  overwrites anything, and refuses while the services holding the volumes
-  are running. Its `--yes` is for when it has no terminal, and
-  `runSubprocess` hands it the real one.
+  selection first. On the terminal lazyincus asks nothing: `restore` asks
+  before it overwrites anything, and refuses while the services holding
+  the volumes are running. In the dock there's no terminal to ask on, so
+  lazyincus asks first, naming what is overwritten, and passes `--yes`.
 
 ## Resources
 

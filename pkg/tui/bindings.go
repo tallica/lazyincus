@@ -181,6 +181,7 @@ func (m *Model) bindings() []*binding {
 	)
 
 	bindings = append(bindings, m.serviceBindings()...)
+	bindings = append(bindings, m.dockBindings()...)
 
 	for _, key := range []string{"left", "h"} {
 		bindings = append(bindings, &binding{key: key, description: m.tr.PreviousList, handler: do(func(m *Model) { m.cycleViews(-1) })})

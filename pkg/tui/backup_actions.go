@@ -153,16 +153,17 @@ func (m *Model) backupPrune() tea.Cmd {
 	return nil
 }
 
-// backupRestore has no confirmation of its own: incus-compose asks on the terminal, and refuses while running.
+// backupRestore offers to restore the whole stack, or one service's volumes.
 func (m *Model) backupRestore(backup *commands.ComposeBackup) tea.Cmd {
 	target, ok := m.selectedStackTarget()
 	if !ok {
 		return nil
 	}
 
+	whole := fmt.Sprintf(m.tr.RestoreWholeStack, m.onRemote(target.project, target.remote))
 	items := []*menuItem{{
-		label:   fmt.Sprintf(m.tr.RestoreWholeStack, m.onRemote(target.project, target.remote)),
-		onPress: func(m *Model) tea.Cmd { return m.backupRun(target, "restore", backup.Timestamp) },
+		label:   whole,
+		onPress: func(m *Model) tea.Cmd { return m.confirmRestore(target, backup, whole) },
 	}}
 
 	for _, service := range m.backupServices() {
@@ -172,12 +173,25 @@ func (m *Model) backupRestore(backup *commands.ComposeBackup) tea.Cmd {
 				serviceTarget := target
 				serviceTarget.service = service.Name
 
-				return m.backupRun(serviceTarget, "restore", backup.Timestamp)
+				return m.confirmRestore(serviceTarget, backup, fmt.Sprintf(m.tr.RestoreService, service.Name))
 			},
 		})
 	}
 
 	m.openMenu(menuOptions{title: fmt.Sprintf(m.tr.RestoreBackupMenuTitle, presentation.BackupLabel(backup)), items: items})
+
+	return nil
+}
+
+// confirmRestore asks in the app when the run goes to the dock, which has no terminal for incus-compose's prompt, and passes --yes.
+func (m *Model) confirmRestore(target composeTarget, backup *commands.ComposeBackup, what string) tea.Cmd {
+	if !m.dockRuns() {
+		return m.backupRun(target, "restore", backup.Timestamp)
+	}
+
+	m.openConfirmation(m.tr.Confirm, fmt.Sprintf(m.tr.ConfirmRestoreBackup, what, presentation.BackupLabel(backup)), func() tea.Cmd {
+		return m.backupRun(target, "restore", backup.Timestamp, "--yes")
+	})
 
 	return nil
 }
