@@ -627,6 +627,10 @@ func (m *Model) dockSubtitle(tab *dockTab) string {
 	case runSucceeded:
 		return "✓ " + elapsed(tab.ended.Sub(tab.started))
 	case runStopped:
+		if tab.following {
+			return m.tr.FollowStopped
+		}
+
 		return m.tr.RunStopped
 	case runFailed:
 	}

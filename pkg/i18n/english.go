@@ -399,6 +399,7 @@ type TranslationSet struct {
 	RunRunning       string
 	RunStopping      string
 	RunStopped       string
+	FollowStopped    string
 	RunExit          string
 	RunNotStarted    string
 	RunFailedOn      string
@@ -812,6 +813,7 @@ func englishSet() TranslationSet {
 		RunRunning:       "running %s",
 		RunStopping:      "stopping",
 		RunStopped:       "✗ stopped",
+		FollowStopped:    "✓ stopped",
 		RunExit:          "✗ exit %d",
 		RunNotStarted:    "✗ not started",
 		RunFailedOn:      "%s failed on %s",

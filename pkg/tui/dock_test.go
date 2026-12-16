@@ -579,4 +579,8 @@ func TestDStopsAFollowingRunWithoutAsking(t *testing.T) {
 
 	assert.Empty(t, m.popups)
 	assert.Equal(t, []syscall.Signal{syscall.SIGINT}, (*procs)[0].signals)
+
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.dock.tabs[0]))
+	assert.Contains(t, dockText(m), "✓ stopped", "stopping is how a follow ends")
 }
