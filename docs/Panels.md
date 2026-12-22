@@ -69,12 +69,12 @@ Typed `:` lines, shells and editors still take the terminal, and
 
 Each run is a tab, newest first, titled with its verb and target as it
 started - `up shop`, with `@remote` for a stack on another remote than the
-session's, and numbered among the open tabs that share its title - and
-shown at once, the focus staying where it was. The tab on show says how
-its run is going on the frame's right: `running 0:12`, `stopping`,
-`✓ 0:41`, `✗ exit 1` or `✗ stopped`, and `✓ stopped` for a log follow,
-which only ends that way; the footer has a spinner per run going. A tab
-starts with the command line, then what the command writes, stdout and
+session's, and numbered as it opens among the open tabs that share its
+title - and shown at once, the focus staying where it was. The tab on show
+says how its run is going on the frame's right: `running 0:12`,
+`stopping`, `✓ 0:41`, `✗ exit 1` or `✗ stopped`, and `✓ stopped` for a log
+follow, which only ends that way; the footer has a spinner per run going. A
+tab starts with the command line, then what the command writes, stdout and
 stderr together, following new output while scrolled to the bottom. The
 command runs with no terminal: incus-compose prints its plain progress,
 escape sequences are stripped, a lone `\r` overwrites its line, a line is

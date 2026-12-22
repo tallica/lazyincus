@@ -479,6 +479,23 @@ func TestStripNumbersCountOnlyOpenTabs(t *testing.T) {
 	assert.Equal(t, []string{"up shop #2", "up shop #1", "up web"}, labels)
 }
 
+// A tab keeps the number it opened with, and its footer status says the same one.
+func TestAFooterStatusIsNumberedAsItsTab(t *testing.T) {
+	m, procs := dockModel(t)
+	dockRun(m, "up shop")
+	dockRun(m, "up shop")
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.dock.tabs[1]))
+	m.removeTab(1)
+
+	dockRun(m, "up shop")
+
+	assert.Equal(t, "up shop #3", m.stripLabel(0))
+	assert.Equal(t, "up shop #3", m.dock.tabs[0].status)
+	assert.Equal(t, "up shop #2", m.stripLabel(1))
+	assert.Equal(t, "up shop #2", m.dock.tabs[1].status)
+}
+
 func TestElapsed(t *testing.T) {
 	assert.Equal(t, "0:41", elapsed(41*time.Second))
 	assert.Equal(t, "12:05", elapsed(12*time.Minute+5*time.Second))

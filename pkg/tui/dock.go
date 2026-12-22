@@ -215,7 +215,7 @@ func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 			tab.n = max(tab.n, o.n+1)
 		}
 	}
-	if slices.ContainsFunc(m.statuses, func(status appStatus) bool { return status.name == tab.status }) {
+	if tab.n > 1 {
 		tab.status = fmt.Sprintf("%s #%d", spec.title, tab.n)
 	}
 	tab.pane.begin(false, true)
