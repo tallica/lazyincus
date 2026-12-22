@@ -900,7 +900,7 @@ empty list.
 `v` runs `backup verify`, which walks every restore point, so it's asked
 for rather than polled; its report stays on the row across refreshes.
 `verify` exits non-zero when anything isn't `ok`, its JSON printed all
-the same, so `composeJSON` keeps stdout, the JSON, apart from stderr, the
+the same, so `composeStdout` keeps stdout, the JSON, apart from stderr, the
 log lines that become the error. The Info tab pairs each volume with the
 one holding its restore points and what `verify` said of it.
 

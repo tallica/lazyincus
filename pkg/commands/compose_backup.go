@@ -66,7 +66,7 @@ type BackupVerification struct {
 
 // ComposeBackups lists the stack in dir's backups.
 func (c *IncusCommand) ComposeBackups(dir string) ([]*ComposeBackup, error) {
-	output, err := composeJSON(c.ComposeCmd(dir, "--ansi", "never", "backup", "list", "--format", "json"))
+	output, err := composeStdout(c.ComposeCmd(dir, "--ansi", "never", "backup", "list", "--format", "json"))
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func parseComposeBackups(output []byte) ([]*ComposeBackup, error) {
 // non-zero when any volume isn't ok, having printed its report all the same,
 // so a report is an answer whatever the exit status.
 func (c *IncusCommand) VerifyComposeBackup(dir, timestamp string) (*BackupVerification, error) {
-	output, err := composeJSON(c.ComposeCmd(dir, "--ansi", "never", "backup", "verify", "--format", "json", timestamp))
+	output, err := composeStdout(c.ComposeCmd(dir, "--ansi", "never", "backup", "verify", "--format", "json", timestamp))
 	if len(output) == 0 {
 		return nil, err
 	}
@@ -100,9 +100,9 @@ func (c *IncusCommand) VerifyComposeBackup(dir, timestamp string) (*BackupVerifi
 	return &verification, nil
 }
 
-// composeJSON runs an incus-compose command printing JSON: stdout is the
-// JSON alone, stderr its log lines, which on failure are the error.
-func composeJSON(cmd *exec.Cmd) ([]byte, error) {
+// composeStdout runs an incus-compose command for its output alone: its log
+// lines, warnings included, go to stderr, which on failure is the error.
+func composeStdout(cmd *exec.Cmd) ([]byte, error) {
 	output, err := cmd.Output()
 
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built against the Incus 7.7 client (v7.7.0).
 
 ### Fixed
+- A stack whose compose file makes incus-compose log a warning, such as an unset variable, can be added and read.
 - A network's Leases tab keeps each host on one line: IPv6 moves to the last column, cut at the panel's edge rather than wrapped.
 - A new instance from a snapshot no longer puts the project between the instance and the snapshot in its prompt's title.
 

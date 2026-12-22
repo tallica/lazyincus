@@ -39,7 +39,9 @@ func WithRemote(cmd *exec.Cmd, remote string) *exec.Cmd {
 // composeConfig runs `incus-compose config --format json` for the stack in
 // dir: a real, if fast, subprocess, though one that never asks the daemon.
 func (c *IncusCommand) composeConfig(dir string) (string, error) {
-	return c.OSCommand.RunExecutableWithOutput(c.ComposeCmd(dir, "config", "--format", "json"))
+	output, err := composeStdout(c.ComposeCmd(dir, "config", "--format", "json"))
+
+	return string(output), err
 }
 
 // LoadComposeStack reads the stack in dir: the project name incus-compose
@@ -70,13 +72,13 @@ func (c *IncusCommand) LoadComposeStack(dir string) *ComposeStack {
 // setComposeHashes leaves the hashes empty if `config --hash` fails.
 func (c *IncusCommand) setComposeHashes(stack *ComposeStack) {
 	// An argument, not a shell word: nothing expands the `*`.
-	output, err := c.OSCommand.RunExecutableWithOutput(c.ComposeCmd(stack.Dir, "config", "--hash", "*"))
+	output, err := composeStdout(c.ComposeCmd(stack.Dir, "config", "--hash", "*"))
 	if err != nil {
 		c.Log.Debug().Err(err).Str("dir", stack.Dir).Msg("no compose config hashes")
 		return
 	}
 
-	hashes := parseComposeHashes(output)
+	hashes := parseComposeHashes(string(output))
 	for i := range stack.Services {
 		stack.Services[i].Hash = hashes[stack.Services[i].Name]
 	}
