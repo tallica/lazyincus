@@ -699,3 +699,63 @@ func TestRIsRefusedOnTheTabsReadOnlyRemote(t *testing.T) {
 	assert.NotContains(t, popupText(m), "again?")
 	assert.Len(t, *procs, 1)
 }
+
+// A read-only session doesn't stop it either: the tab's remote is the one that counts.
+func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
+	m := start(t, options{
+		compose: true, localStack: testStack(t, t.TempDir(), "default", "web"), remotes: pve01(),
+		configure: func(c *config.UserConfig) {
+			dockConfig(c)
+			c.Remotes = map[string]config.RemoteConfig{"pve01": {ReadOnly: true}}
+		},
+	}, 140, 40)
+	procs := withFakeRuns(m)
+	home := m.incus.RemoteName()
+
+	press(m, "1", "u")
+	require.Len(t, *procs, 1)
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.activeTab()))
+
+	rerun := func() *exec.Cmd {
+		t.Helper()
+		before := len(*procs)
+
+		press(m, "t", "r")
+		require.Contains(t, popupText(m), "Stack default, on "+home)
+		press(m, "y")
+		require.Len(t, *procs, before+1)
+		require.Len(t, m.dock.tabs, 1)
+
+		p := (*procs)[before]
+		p.finish(nil)
+		untilDock(t, m, finished(m.activeTab()))
+
+		return p.cmd
+	}
+
+	run(m, m.switchToRemote("pve01"))
+	require.Equal(t, "pve01", m.incus.RemoteName())
+
+	cmd := rerun()
+	assert.Equal(t, (*procs)[0].cmd.Dir, cmd.Dir)
+	assert.Equal(t, home, lastEnv(cmd, "INCUS_REMOTE"))
+	assert.Equal(t, home, m.activeTab().remote)
+	assert.Equal(t, "up default@"+home, m.activeTab().title, "the tab says it's elsewhere now")
+
+	run(m, m.switchToRemote(home))
+	assert.Equal(t, home, lastEnv(rerun(), "INCUS_REMOTE"))
+	assert.Equal(t, "up default", m.activeTab().title)
+}
+
+// lastEnv is name's value for the child: exec.Cmd keeps the last of a duplicate.
+func lastEnv(cmd *exec.Cmd, name string) string {
+	value := ""
+	for _, entry := range cmd.Env {
+		if v, ok := strings.CutPrefix(entry, name+"="); ok {
+			value = v
+		}
+	}
+
+	return value
+}
