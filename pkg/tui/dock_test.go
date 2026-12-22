@@ -619,3 +619,83 @@ func TestDStopsAFollowingRunWithoutAsking(t *testing.T) {
 	untilDock(t, m, finished(m.dock.tabs[0]))
 	assert.Contains(t, dockText(m), "✓ stopped", "stopping is how a follow ends")
 }
+
+func TestRRunsAFinishedTabAgainInItsPlace(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t")
+	old := m.activeTab()
+
+	press(m, "r")
+	assert.Empty(t, m.popups, "a running tab has nothing to run again")
+
+	(*procs)[0].finish(errors.New("exit status 1"))
+	untilDock(t, m, finished(old))
+
+	press(m, "r")
+	assert.Contains(t, popupText(m), "Run `incus-compose up --detach` again? Stack default, on "+m.incus.RemoteName())
+	require.Len(t, *procs, 1)
+
+	press(m, "y")
+	require.Len(t, *procs, 2)
+	first, second := (*procs)[0].cmd, (*procs)[1].cmd
+	assert.NotSame(t, first, second)
+	assert.Equal(t, first.Args, second.Args)
+	assert.Equal(t, first.Dir, second.Dir)
+	assert.Equal(t, first.Env, second.Env)
+
+	require.Len(t, m.dock.tabs, 1)
+	assert.NotSame(t, old, m.activeTab())
+	assert.Equal(t, 1, m.activeTab().n, "it takes the old tab's number too")
+	assert.Equal(t, dockView, m.currentView())
+
+	(*procs)[1].finish(nil)
+	untilDock(t, m, finished(m.activeTab()))
+	press(m, "r", "y")
+	assert.Len(t, *procs, 3, "a second run can be run again")
+}
+
+func TestRKeepsTheTabWhenTheStackIsBusy(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u")
+	old := m.activeTab()
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(old))
+	press(m, "S", "t", "]")
+	require.Same(t, old, m.activeTab())
+
+	press(m, "r", "y")
+
+	assert.Contains(t, popupText(m), "`start` is still running on default")
+	assert.Len(t, *procs, 2)
+	assert.Contains(t, m.dock.tabs, old)
+}
+
+func TestRFollowsLogsAgainWithoutAsking(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "M", "t", "d")
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.activeTab()))
+
+	press(m, "r")
+
+	assert.Empty(t, m.popups)
+	assert.Len(t, *procs, 2)
+	assert.True(t, m.activeTab().running())
+}
+
+// The tab's remote decides, not the session's or the selected stack's.
+func TestRIsRefusedOnTheTabsReadOnlyRemote(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t")
+	tab := m.activeTab()
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(tab))
+
+	tab.remote = "pve01"
+	m.cfg.UserConfig.Remotes = map[string]config.RemoteConfig{"pve01": {ReadOnly: true}}
+	press(m, "r")
+
+	assert.Contains(t, popupText(m), "pve01")
+	assert.NotContains(t, popupText(m), "again?")
+	assert.Len(t, *procs, 1)
+}

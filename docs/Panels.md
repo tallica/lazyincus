@@ -103,6 +103,12 @@ asking, it takes no stack lock, and nothing is gathered from the daemon
 for it. On a finished tab, `d` closes it, and the dock goes with the last
 tab.
 
+`r` on a finished tab runs its command again, on the stack and remote it
+ran on, wherever the selection and the session are now, and the new run
+takes the tab's place. It asks first, naming the command and the remote,
+except for a log follow. A read-only remote refuses it, a log follow again
+excepted.
+
 One run per stack at a time: incus-compose has no lock of its own, so a
 second verb on a stack with one going is refused, naming the verb, until
 it ends. Different stacks run side by side, up to 8 at once; a finished

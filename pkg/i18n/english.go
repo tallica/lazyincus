@@ -394,6 +394,7 @@ type TranslationSet struct {
 	FocusDock        string
 	Dock             string
 	StopOrCloseRun   string
+	RerunCommand     string
 	PreviousRun      string
 	NextRun          string
 	RunRunning       string
@@ -407,6 +408,7 @@ type TranslationSet struct {
 	StackBusy        string
 	TooManyRuns      string
 	ConfirmStopRun   string
+	ConfirmRerun     string
 	QuitWhileRunning string
 	QuitWait         string
 	QuitInterrupt    string
@@ -808,6 +810,7 @@ func englishSet() TranslationSet {
 		FocusDock:        "focus the command dock",
 		Dock:             "dock",
 		StopOrCloseRun:   "stop the command, or close its tab",
+		RerunCommand:     "run the command again",
 		PreviousRun:      "previous command",
 		NextRun:          "next command",
 		RunRunning:       "running %s",
@@ -821,6 +824,7 @@ func englishSet() TranslationSet {
 		StackBusy:        "`%s` is still running on %s",
 		TooManyRuns:      "%d commands are already running: wait for one to end, or stop one with d in the dock (t)",
 		ConfirmStopRun:   "Stop %s? Operations already sent to the daemon carry on.",
+		ConfirmRerun:     "Run `%s` again? Stack %s, on %s.",
 		QuitWhileRunning: "Commands are still running",
 		QuitWait:         "wait for them to end, then quit",
 		QuitInterrupt:    "interrupt them and quit",

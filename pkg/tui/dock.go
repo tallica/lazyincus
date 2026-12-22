@@ -55,6 +55,9 @@ type dockSpec struct {
 	remote    string
 	lock      string
 	following bool
+	// target and label are what stackSpec made it from, the remote filled in.
+	target composeTarget
+	label  string
 }
 
 // dockTab is one run. Its goroutines reach the loop through the inbox alone,
@@ -64,6 +67,7 @@ type dockTab struct {
 	id int
 	// n numbers it among the open tabs titled alike.
 	n       int
+	args    []string
 	command string
 	state   runState
 	// code is the exit status, signal the signal that ended it, if one did.
@@ -78,6 +82,7 @@ type dockTab struct {
 	failures      []string
 	pane          pane
 	then          func() tea.Cmd
+	again         func() tea.Cmd
 
 	out      *runOutput
 	notifier *notifier
@@ -154,12 +159,13 @@ func (m *Model) composeSpec(target composeTarget, args []string) *dockSpec {
 }
 
 func (m *Model) stackSpec(target composeTarget, verb, title string, following bool) *dockSpec {
-	remote := target.remote
+	remote, label := target.remote, title
 	if m.onSessionRemote(remote) {
 		remote = m.incus.RemoteName()
 	} else {
 		title += "@" + remote
 	}
+	target.remote = remote
 
 	spec := &dockSpec{
 		verb:      verb,
@@ -168,6 +174,8 @@ func (m *Model) stackSpec(target composeTarget, verb, title string, following bo
 		remote:    remote,
 		lock:      remote + "\x00" + target.dir,
 		following: following,
+		target:    target,
+		label:     label,
 	}
 	if spec.following {
 		spec.lock = ""
@@ -207,6 +215,7 @@ func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 	tab := &dockTab{
 		dockSpec: *spec,
 		id:       m.dock.nextID,
+		args:     cmd.Args,
 		command:  utils.ColoredString("+ "+strings.Join(cmd.Args, " "), color.FgBlue),
 		started:  m.now(),
 		status:   spec.title,
@@ -402,6 +411,40 @@ func (m *Model) dockStop() tea.Cmd {
 	return nil
 }
 
+// dockRerun is r: it asks first, as the verb's own confirmation isn't part of the command.
+func (m *Model) dockRerun() tea.Cmd {
+	tab := m.activeTab()
+	if tab == nil || tab.running() || tab.again == nil {
+		return nil
+	}
+
+	if tab.following {
+		return m.rerun(tab)
+	}
+
+	message := fmt.Sprintf(m.tr.ConfirmRerun, strings.Join(tab.args, " "), tab.target.project, tab.remote)
+	m.openConfirmation(m.tr.Confirm, message, func() tea.Cmd { return m.rerun(tab) })
+
+	return nil
+}
+
+func (m *Model) rerun(tab *dockTab) tea.Cmd {
+	// Before the old tab goes, so a refusal leaves it.
+	if refusal := m.dockRefusal(&tab.dockSpec, m.dockRuns()); refusal != "" {
+		m.openError(refusal)
+		return nil
+	}
+
+	if i := slices.Index(m.dock.tabs, tab); i >= 0 {
+		m.removeTab(i)
+	}
+
+	cmd := tab.again()
+	m.focusDock()
+
+	return cmd
+}
+
 // removeTab drops a finished tab; the dock, and its focus, go with the last.
 func (m *Model) removeTab(i int) {
 	m.endDockSearch()
@@ -498,6 +541,13 @@ func (m *Model) dockBindings() []*binding {
 		{view: dockView, key: "/", description: m.tr.LcSearch, noSelection: true, handler: do((*Model).openSearch)},
 		{view: dockView, key: "home", handler: onTab(func(p *pane) { p.autoscroll, p.ox, p.oy = false, 0, 0 })},
 		{view: dockView, key: "end", handler: onTab(func(p *pane) { p.autoscroll = true })},
+	}
+
+	if tab := m.activeTab(); tab != nil && !tab.running() {
+		bindings = append(bindings, &binding{
+			view: dockView, key: "r", description: m.tr.RerunCommand, noSelection: true,
+			mutates: !tab.following, handler: (*Model).dockRerun,
+		})
 	}
 
 	for _, key := range []string{"k", "up", "pgup", "ctrl+u"} {

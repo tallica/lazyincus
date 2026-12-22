@@ -327,6 +327,10 @@ func (m *Model) actionRemote(view string) string {
 	switch view {
 	case snapshotsView:
 		return m.snapshotsRemote()
+	case dockView:
+		if tab := m.activeTab(); tab != nil && tab.remote != "" {
+			return tab.remote
+		}
 	case stacksView, servicesView, backupsView:
 		if stack := m.selectedStack; stack != nil && stack.Remote != "" {
 			return stack.Remote

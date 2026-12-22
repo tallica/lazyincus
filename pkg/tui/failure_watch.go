@@ -203,6 +203,14 @@ func (m *Model) runWatched(cmd *exec.Cmd, remote, project string, spec *dockSpec
 			// The dock shows what failed itself.
 			tab.then = func() tea.Cmd { return then(nil) }
 
+			// An exec.Cmd starts only once.
+			fresh := &exec.Cmd{Path: cmd.Path, Args: cmd.Args, Dir: cmd.Dir, Env: cmd.Env, Err: cmd.Err}
+			tab.again = func() tea.Cmd {
+				// The session may be on another remote by now.
+				spec := m.stackSpec(spec.target, spec.verb, spec.label, spec.following)
+				return m.runWatched(fresh, spec.remote, project, spec, then)
+			}
+
 			if spec.following {
 				return tea.Batch(m.spin(), m.startRun(tab, cmd, func(error) []daemonFailure { return nil }))
 			}
