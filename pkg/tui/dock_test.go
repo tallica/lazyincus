@@ -23,18 +23,20 @@ type fakeProcess struct {
 	out     io.Writer
 	exit    chan error
 	signals []syscall.Signal
+	columns int
 }
 
 func (p *fakeProcess) wait() error               { return <-p.exit }
 func (p *fakeProcess) signal(sig syscall.Signal) { p.signals = append(p.signals, sig) }
+func (p *fakeProcess) resize(columns int)        { p.columns = columns }
 
 func (p *fakeProcess) emit(text string) { _, _ = p.out.Write([]byte(text)) }
 
 func (p *fakeProcess) finish(err error) { p.exit <- err }
 
-func fakeSpawn(procs *[]*fakeProcess) func(*exec.Cmd, io.Writer) (process, error) {
-	return func(cmd *exec.Cmd, out io.Writer) (process, error) {
-		p := &fakeProcess{cmd: cmd, out: out, exit: make(chan error, 1)}
+func fakeSpawn(procs *[]*fakeProcess) func(*exec.Cmd, io.Writer, int) (process, error) {
+	return func(cmd *exec.Cmd, out io.Writer, columns int) (process, error) {
+		p := &fakeProcess{cmd: cmd, out: out, exit: make(chan error, 1), columns: columns}
 		*procs = append(*procs, p)
 
 		return p, nil
@@ -500,6 +502,22 @@ func TestElapsed(t *testing.T) {
 	assert.Equal(t, "0:41", elapsed(41*time.Second))
 	assert.Equal(t, "12:05", elapsed(12*time.Minute+5*time.Second))
 	assert.Equal(t, "1:00:01", elapsed(time.Hour+time.Second))
+}
+
+func TestARunsTerminalFollowsTheDocksWidth(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u")
+	proc := (*procs)[0]
+	d := m.dims()[dockView]
+	w, _ := size(d)
+	assert.Equal(t, w-2, proc.columns)
+
+	m.Update(tea.WindowSizeMsg{Width: m.width + 20, Height: m.height})
+
+	d = m.dims()[dockView]
+	wider, _ := size(d)
+	assert.Greater(t, wider, w)
+	assert.Equal(t, wider-2, proc.columns)
 }
 
 // dockScreenRun is a finished run for the goldens: lines, then err, 41 seconds in.

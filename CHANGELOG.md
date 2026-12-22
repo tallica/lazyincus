@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
+- The dock shows incus-compose's live progress, redrawn in place and in colour, with a version newer than 1.4.2.
 
 ### Changed
 - Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.

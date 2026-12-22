@@ -19,7 +19,7 @@ func runScript(t *testing.T, script string) ([]string, int, error) {
 	t.Helper()
 
 	out := &runOutput{}
-	proc, err := spawnProcess(exec.Command("sh", "-c", script), out)
+	proc, err := spawnProcess(exec.Command("sh", "-c", script), out, 80)
 	require.NoError(t, err)
 
 	err = proc.wait()
@@ -44,11 +44,11 @@ func TestARunMergesStderrInOrder(t *testing.T) {
 	assert.Equal(t, []string{"out", "err", "out again"}, lines)
 }
 
-func TestARunStripsEscapeSequences(t *testing.T) {
+func TestARunKeepsColourAndStripsOtherEscapeSequences(t *testing.T) {
 	lines, _, err := runScript(t, `printf 'a\033]52;c;aGVsbG8=\007b\033[31mc\033[0m\033]0;title\033\\d\n'`)
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{"abcd"}, lines)
+	assert.Equal(t, []string{"ab\x1b[31mc\x1b[0md\x1b[0m"}, lines)
 }
 
 // A sequence split between two writes is still stripped whole.
@@ -60,6 +60,79 @@ func TestAnEscapeSplitBetweenWritesIsStripped(t *testing.T) {
 
 	lines, _, _ := out.take()
 	assert.Equal(t, []string{"ab üü"}, lines)
+}
+
+// The sequences are the ones incus-compose's progress block is painted with.
+func TestARunRedrawsAProgressBlockInPlace(t *testing.T) {
+	const hide, show, erase = "\x1b[?25l", "\x1b[?25h", "\x1b[2K"
+
+	out := &runOutput{}
+	step := func(written string, want ...string) {
+		t.Helper()
+		_, _ = out.Write([]byte(written))
+		lines, _, ok := out.take()
+		require.True(t, ok)
+		assert.Equal(t, want, lines)
+	}
+
+	step("pulling\n", "pulling")
+	step(hide+"\x1b[1G"+erase+"[+] up 0/2\n"+erase+" - web\n"+erase+" - db\n"+show,
+		"pulling", "[+] up 0/2", " - web", " - db")
+	step(hide+"\x1b[3A\x1b[1G"+erase+"[+] up 1/2\n\n"+erase+" \x1b[32m+\x1b[0m db\n"+show,
+		"pulling", "[+] up 1/2", " - web", " \x1b[32m+\x1b[0m db\x1b[0m")
+	// A block a row shorter.
+	step(hide+"\x1b[3A\x1b[1G"+erase+"[+] up 2/2\n"+erase+" + web\n"+erase+"\n\x1b[1A"+show,
+		"pulling", "[+] up 2/2", " + web")
+	// A log line above it, the block cleared and painted again.
+	step(hide+"\x1b[2A\x1b[1G"+erase+"\n"+erase+"\n\x1b[2A\x1b[1G"+show+"a warning\n"+
+		hide+"\x1b[1G"+erase+"[+] up 2/2\n"+erase+" + web\n"+show,
+		"pulling", "a warning", "[+] up 2/2", " + web")
+}
+
+func TestTheCursorStopsAtTheFirstLine(t *testing.T) {
+	out := &runOutput{}
+	_, _ = out.Write([]byte("a\nb\nc\x1b[99Ax\n"))
+
+	lines, _, _ := out.take()
+	assert.Equal(t, []string{"x", "b", "c"}, lines)
+}
+
+func TestAColourLeftOpenEndsWithItsLine(t *testing.T) {
+	out := &runOutput{}
+	_, _ = out.Write([]byte("\x1b[31mred\nplain\n"))
+
+	lines, _, _ := out.take()
+	assert.Equal(t, []string{"\x1b[31mred" + reset, "plain"}, lines)
+}
+
+func TestARunHasATerminalAsWideAsTheDock(t *testing.T) {
+	out := &runOutput{}
+	proc, err := spawnProcess(exec.Command("sh", "-c", `test -t 1 && test -t 2 && ! test -t 0 && stty size <&1; echo ready; for i in $(seq 200); do [ "$(stty size <&2)" = "500 61" ] && echo resized && break; sleep 0.02; done`), out, 47)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		out.mutex.Lock()
+		defer out.mutex.Unlock()
+
+		return len(out.lines) == 2
+	}, 5*time.Second, 10*time.Millisecond)
+
+	proc.resize(61)
+
+	require.NoError(t, proc.wait())
+	lines, _, _ := out.take()
+	assert.Equal(t, []string{"500 47", "ready", "resized"}, lines)
+
+	proc.resize(80) // after its end: nothing to resize
+}
+
+// macOS drops what's unread when the last tty closes.
+func TestARunsLastLinesSurviveItsExit(t *testing.T) {
+	for range 50 {
+		lines, _, err := runScript(t, `i=0; while [ $i -lt 300 ]; do echo $i; i=$((i+1)); done`)
+
+		require.NoError(t, err)
+		require.Len(t, lines, 300)
+	}
 }
 
 func TestARunCapsItsLinesAndTheirCount(t *testing.T) {
@@ -104,7 +177,7 @@ func gone(pid int) func() bool {
 // signalling -pid would reach nothing and the sleep would live on.
 func TestStoppingARunStopsItsGrandchildren(t *testing.T) {
 	out := &runOutput{}
-	proc, err := spawnProcess(exec.Command("sh", "-c", `sleep 30 & echo $!; wait`), out)
+	proc, err := spawnProcess(exec.Command("sh", "-c", `sleep 30 & echo $!; wait`), out, 80)
 	require.NoError(t, err)
 	pid := grandchild(t, out)
 
@@ -114,10 +187,10 @@ func TestStoppingARunStopsItsGrandchildren(t *testing.T) {
 	require.Eventually(t, gone(pid), 5*time.Second, 10*time.Millisecond)
 }
 
-// A grandchild left holding the pipe keeps the run open no longer than runDrainLimit.
-func TestAGrandchildHoldingThePipeDoesNotHoldTheRun(t *testing.T) {
+// A grandchild left holding the tty keeps the run open no longer than runDrainLimit.
+func TestAGrandchildHoldingTheTTYDoesNotHoldTheRun(t *testing.T) {
 	out := &runOutput{}
-	proc, err := spawnProcess(exec.Command("sh", "-c", `sleep 30 & echo $!`), out)
+	proc, err := spawnProcess(exec.Command("sh", "-c", `sleep 30 & echo $!`), out, 80)
 	require.NoError(t, err)
 	pid := grandchild(t, out)
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })

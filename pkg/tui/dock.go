@@ -82,7 +82,9 @@ type dockTab struct {
 	out      *runOutput
 	notifier *notifier
 	proc     process
-	exited   chan struct{}
+	// columns is how wide proc thinks its terminal is.
+	columns int
+	exited  chan struct{}
 }
 
 type dockOutputMsg struct{ id int }
@@ -240,9 +242,10 @@ func (m *Model) startRun(tab *dockTab, cmd *exec.Cmd, finish func(error) []daemo
 	}
 
 	tab.notifier = newNotifier()
+	tab.columns = m.dockColumns()
 	tab.out = &runOutput{nudge: tab.notifier.nudge}
 
-	proc, err := m.spawn(cmd, tab.out)
+	proc, err := m.spawn(cmd, tab.out, tab.columns)
 	if err != nil {
 		finish(nil)
 		tab.failures = append(tab.failures, utils.ColoredString(err.Error(), color.FgRed))
@@ -603,11 +606,29 @@ func (m *Model) mainChildren(_, height int) []*boxlayout.Box {
 	return []*boxlayout.Box{main, {Window: dockView, Size: rows}}
 }
 
+// dockColumns is the width a run draws to, the dock's inside; 80 while it isn't drawn.
+func (m *Model) dockColumns() int {
+	if d, ok := m.dims()[dockView]; ok {
+		w, _ := size(d)
+		return max(w-2, 1)
+	}
+
+	return 80
+}
+
 func (m *Model) fitDock() {
 	tab := m.activeTab()
 	d, ok := m.dims()[dockView]
 	if tab == nil || !ok {
 		return
+	}
+
+	columns := m.dockColumns()
+	for _, t := range m.dock.tabs {
+		if t.proc != nil && t.running() && t.columns != columns {
+			t.columns = columns
+			t.proc.resize(columns)
+		}
 	}
 
 	w, h := size(d)

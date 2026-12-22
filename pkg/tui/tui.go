@@ -147,7 +147,7 @@ type Model struct {
 	// runOnTerminal runs a compose or backup verb on the terminal; tests record it.
 	runOnTerminal func(cmd *exec.Cmd, after func(error), then func(error) tea.Cmd) tea.Cmd
 	// spawn starts a run in the dock; tests stand in a process of their own.
-	spawn func(cmd *exec.Cmd, out io.Writer) (process, error)
+	spawn func(cmd *exec.Cmd, out io.Writer, columns int) (process, error)
 	dock  dock
 	// now is the dock's clock; tests stop it.
 	now func() time.Time

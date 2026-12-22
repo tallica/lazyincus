@@ -76,10 +76,12 @@ says how its run is going on the frame's right: `running 0:12`,
 follow, which only ends that way; the footer has a spinner per run going. A
 tab starts with the command line, then what the command writes, stdout and
 stderr together, following new output while scrolled to the bottom. The
-command runs with no terminal: incus-compose prints its plain progress,
-escape sequences are stripped, a lone `\r` overwrites its line, a line is
-cut at 4 KiB, and a tab keeps its last 5 000 lines. The strip keeps the
-tab on show whole, cutting or dropping the others.
+command's output is a terminal as wide as the dock, so incus-compose, from
+the version after 1.4.2, redraws its progress in place, in colour; its
+input isn't, so nothing can prompt. The tab follows the escape sequences
+that colour text or redraw whole lines and strips the rest, cuts a line at
+4 KiB, and keeps its last 5 000 lines. The strip keeps the tab on show
+whole, cutting or dropping the others.
 
 The dock takes a third of the column, from 5 to 15 rows, and two thirds
 while focused; 3 rows, the strip and the last line, in a column under 11;
@@ -919,7 +921,7 @@ progress and refusals are what you read:
   listing the services that mount a named volume - the Services panel's
   selection first. On the terminal lazyincus asks nothing: `restore` asks
   before it overwrites anything, and refuses while the services holding
-  the volumes are running. In the dock there's no terminal to ask on, so
+  the volumes are running. In the dock nothing could answer it, so
   lazyincus asks first, naming what is overwritten, and passes `--yes`.
 
 ## Resources
