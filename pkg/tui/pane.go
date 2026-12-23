@@ -211,8 +211,6 @@ func viewLines(content string, wrap bool, width int) []string {
 	return lines
 }
 
-// expandTabs pads each tab to the next stop, counted in cells, not
-// columns.
 func expandTabs(line string) string {
 	if !strings.Contains(line, "\t") {
 		return line
@@ -229,9 +227,7 @@ func expandTabs(line string) string {
 			continue
 		}
 		b.WriteString(c.chr)
-		if c.chr != "" {
-			x++
-		}
+		x += c.width
 	}
 
 	return b.String()
