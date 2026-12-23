@@ -178,3 +178,34 @@ func TestThePaletteTakesOverFromASearch(t *testing.T) {
 	assert.Contains(t, screen(m)[39], "run: next tab")
 	assert.Regexp(t, `\] +Instances +next tab`, strings.Join(screen(m), "\n"))
 }
+
+func TestThePaletteGoesToADockTab(t *testing.T) {
+	m := switcherModel(t)
+	press(m, "t", "t")
+
+	press(m, "ctrl+p")
+	assert.NotContains(t, popupText(m), "incus-compose build web")
+
+	typeText(m, "build web")
+	assert.Regexp(t, `Commands +build web +incus-compose build web`, popupText(m))
+
+	press(m, "enter")
+	assert.Empty(t, m.popups)
+	assert.True(t, dockDrawn(m))
+	assert.Equal(t, dockView, m.currentView())
+	assert.Equal(t, "build web", m.activeTab().title)
+}
+
+func TestTabOnADockTabListsTheDocksActions(t *testing.T) {
+	m := switcherModel(t)
+
+	openPaletteWith(m, "build web")
+	press(m, "tab")
+
+	assert.Equal(t, "build web", m.activeTab().title)
+	assert.Equal(t, "Commands: build web", m.topMenu().title)
+	shown := popupText(m)
+	assert.Contains(t, shown, m.tr.StopOrCloseRun)
+	assert.Contains(t, shown, m.tr.RerunCommand)
+	assert.NotContains(t, shown, "next screen mode")
+}

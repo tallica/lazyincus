@@ -550,15 +550,17 @@ func (t *dockTab) nameAndArgs(name string) string {
 }
 
 // goToTab shows and focuses the tab, unless it has gone since it was listed.
-func (m *Model) goToTab(id int, name string) {
+func (m *Model) goToTab(id int, name string) bool {
 	i := slices.IndexFunc(m.dock.tabs, func(t *dockTab) bool { return t.id == id })
 	if i < 0 {
 		m.openError(fmt.Sprintf(m.tr.PaletteItemGone, name))
-		return
+		return false
 	}
 
 	m.selectTab(i)
 	m.focusDock()
+
+	return true
 }
 
 // setDockHidden is a key's hide or show, remembered; a failure's comeback isn't.

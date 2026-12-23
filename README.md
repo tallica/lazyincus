@@ -218,7 +218,7 @@ and never does while it's down.
 | `t` | Focus the [command dock](docs/Panels.md#the-command-dock), while it has a tab: `[`/`]` switch tabs, `d` stops a run or closes a finished tab, `r` runs a finished one again; `t` in the dock hides it, `t` again brings it back |
 | `T` | List the dock's commands with their status, while it has a tab: type to filter, `enter` goes to one |
 | `x` / `?` | Keybinding menu |
-| `ctrl+p` | Command palette: every panel's actions, filtered as you type, each with the item it acts on; one on another panel focuses it first. Typing also lists every item the panels list: `enter` goes to it, `tab` lists its actions ([demo](https://asciinema.org/a/1268020)) |
+| `ctrl+p` | Command palette: every panel's actions, filtered as you type, each with the item it acts on; one on another panel focuses it first. Typing also lists every item the panels list, and the dock's commands: `enter` goes to it, `tab` lists its actions ([demo](https://asciinema.org/a/1268020)) |
 | `q`, `ctrl+c` | Quit |
 
 With no key of their own, in the command palette and the keybinding menu:
