@@ -826,6 +826,21 @@ func TestRKeepsTheTabsSlotAndNumberAmongAlikeOnes(t *testing.T) {
 	assert.Contains(t, dockText(m), "up default #2 - up default #1")
 }
 
+// The palette marks r by the tab's remote, as pressing it is refused by it.
+func TestThePaletteMarksTheDocksKeysByTheTabsRemote(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t")
+	tab := m.activeTab()
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(tab))
+
+	tab.remote = "pve01"
+	m.cfg.UserConfig.Remotes = map[string]config.RemoteConfig{"pve01": {ReadOnly: true}}
+	press(m, "ctrl+p", "a", "g", "a", "i", "n")
+
+	assert.Contains(t, popupText(m), "read-only")
+}
+
 // A read-only session doesn't stop it either: the tab's remote is the one that counts.
 func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 	m := start(t, options{

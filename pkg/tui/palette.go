@@ -112,7 +112,12 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 		}
 		seen[key] = true
 
-		if b.mutates && m.isReadOnly(m.actionRemote(view)) {
+		// The dock's own keys act on its tab's remote, not the side list's.
+		acts := view
+		if b.view == dockView {
+			acts = dockView
+		}
+		if b.mutates && m.isReadOnly(m.actionRemote(acts)) {
 			target += " " + utils.ColoredString(m.tr.ReadOnly, color.FgYellow)
 		}
 
