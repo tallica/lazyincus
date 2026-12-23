@@ -692,6 +692,45 @@ func TestARunsTerminalFollowsTheDocksWidth(t *testing.T) {
 	assert.Equal(t, wider-2, proc.columns)
 }
 
+func TestTheDocksFrameHoldsAroundUnicodeOutput(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "t")
+
+	lines := []string{
+		strings.Repeat("日本語", 40),
+		strings.Repeat("e\u0301o\u0302\u0323", 60),
+		strings.Repeat("👨‍👩‍👧‍👦👩🏽‍💻🇵🇱", 30),
+		strings.Repeat("⚠️ ✔️ ", 40),
+		strings.Repeat("a\u200bb\u2060", 60),
+		"\x1b[31m" + strings.Repeat("日\t👍🏽", 30) + "\x1b[0m",
+	}
+	// A byte at a time, as a read can end inside a character.
+	for _, b := range []byte(strings.Join(lines, "\n") + "\n") {
+		(*procs)[0].emit(string([]byte{b}))
+	}
+	tab := m.activeTab()
+	untilDock(t, m, func() bool { return len(tab.lines) == len(lines) })
+	for i, line := range lines {
+		assert.Equal(t, ansi.Strip(line), ansi.Strip(tab.lines[i]))
+	}
+
+	for _, width := range []int{140, 101, 84, 61, 100} {
+		m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
+		for ox := range 4 {
+			tab.pane.ox = ox
+			// Not screen, which fits each line to the width itself.
+			for y, row := range strings.Split(m.render(), "\n") {
+				assert.Equal(t, width, ansi.StringWidth(row), "row %d of %d columns, scrolled %d: %q", y, width, ox, row)
+			}
+			d := m.dims()[dockView]
+			w, _ := size(d)
+			for _, row := range strings.Split(m.dockFrame(d), "\n") {
+				assert.Equal(t, w, ansi.StringWidth(row), "the dock's row, scrolled %d: %q", ox, row)
+			}
+		}
+	}
+}
+
 // dockScreenRun is a finished run for the goldens: lines, then err, 41 seconds in.
 func dockScreenRun(t *testing.T, m *Model, title string, args []string, lines string, err error) {
 	t.Helper()
