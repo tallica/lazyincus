@@ -297,6 +297,10 @@ func (m *Model) filterFollowsFocus() {
 
 func (m *Model) filterPrompt() string {
 	if m.paletteOpen() {
+		if mn := m.topMenu(); mn != nil && mn.prompt != "" {
+			return mn.prompt + ": "
+		}
+
 		return m.tr.CommandPalettePrompt + ": "
 	}
 

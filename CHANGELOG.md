@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
 - `t` in the dock hides it, remembered across restarts; `t` again or a failed command brings it back.
+- `T` lists the dock's commands with their status: type to filter, `enter` to go to one.
 - `r` on a finished dock tab runs its command again in the same tab, asking first.
 - The dock shows incus-compose's live progress, redrawn in place and in colour, with a version newer than 1.4.2.
 

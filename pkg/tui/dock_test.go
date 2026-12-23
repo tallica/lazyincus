@@ -717,6 +717,7 @@ func TestDockScreens(t *testing.T) {
 		{golden: "dock-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}},
 		{golden: "dock-two-tabs-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}},
 		{golden: "dock-hidden-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}, keys: []string{"t", "t"}},
+		{golden: "dock-switcher-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}, keys: []string{"T"}},
 		{golden: "dock-focused-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}, keys: []string{"t"}},
 		{golden: "dock-full-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}, keys: []string{"+", "+", "t"}},
 		{golden: "dock-portrait-84x50", width: 84, height: 50, runs: []func(*testing.T, *Model){up}},
@@ -973,4 +974,110 @@ func lastEnv(cmd *exec.Cmd, name string) string {
 	}
 
 	return value
+}
+
+// switcherModel has three finished tabs, newest first: restart shop, build web, up shop.
+func switcherModel(t *testing.T) *Model {
+	t.Helper()
+
+	m := start(t, options{fixture: true, configure: dockConfig}, 140, 40)
+	dockScreenRun(t, m, "up shop", []string{"up", "--detach"}, "", nil)
+	dockScreenRun(t, m, "build web", []string{"build", "web"}, "", exec.Command("sh", "-c", "exit 1").Run())
+	dockScreenRun(t, m, "restart shop", []string{"restart"}, "", nil)
+
+	return m
+}
+
+func switcherTitles(m *Model) []string {
+	mn := m.topMenu()
+	titles := make([]string, 0, len(mn.list.shown))
+	for _, i := range mn.list.shown {
+		titles = append(titles, mn.items[i].labelColumns[0])
+	}
+
+	return titles
+}
+
+func TestTListsTheDocksTabsWithStatusAndCommand(t *testing.T) {
+	m := switcherModel(t)
+	press(m, "t", "]", "esc")
+
+	press(m, "T")
+
+	shown := popupText(m)
+	assert.Regexp(t, `restart shop +✓ 0:41 +incus-compose restart`, shown)
+	assert.Regexp(t, `build web +✗ exit 1 +incus-compose build web`, shown)
+	assert.Regexp(t, `up shop +✓ 0:41 +incus-compose up --detach`, shown)
+	assert.Equal(t, []string{"restart shop", "build web", "up shop"}, switcherTitles(m))
+	assert.Equal(t, "build web", m.topMenu().selectedItem().labelColumns[0], "the tab on show is preselected")
+	assert.Contains(t, screen(m)[39], "go to: ")
+
+	press(m, "tab")
+	assert.Len(t, switcherTitles(m), 3, "tab does nothing")
+
+	press(m, "esc")
+	assert.Empty(t, m.popups)
+	assert.Equal(t, instancesView, m.currentView())
+}
+
+func TestTypingInTheSwitcherFiltersByTitleAndCommandInDockOrder(t *testing.T) {
+	m := switcherModel(t)
+
+	press(m, "T")
+	typeText(m, "shop")
+	assert.Equal(t, []string{"restart shop", "up shop"}, switcherTitles(m))
+
+	press(m, "esc", "T")
+	typeText(m, "detach")
+	assert.Equal(t, []string{"up shop"}, switcherTitles(m))
+
+	press(m, "esc", "T")
+	typeText(m, "compose")
+	assert.Empty(t, switcherTitles(m), "every row has the binary's name")
+}
+
+func TestEnterInTheSwitcherShowsAndFocusesAHiddenDockOnTheTab(t *testing.T) {
+	m := switcherModel(t)
+	press(m, "t", "t")
+	require.False(t, dockDrawn(m))
+
+	press(m, "T")
+	typeText(m, "up shop")
+	press(m, "enter")
+
+	assert.Empty(t, m.popups)
+	assert.True(t, dockDrawn(m))
+	assert.Equal(t, dockView, m.currentView())
+	assert.Equal(t, "up shop", m.activeTab().title)
+	assert.False(t, m.cfg.DockHidden())
+}
+
+func TestTheSwitcherSaysSoWhenItsTabHasGone(t *testing.T) {
+	m := switcherModel(t)
+	press(m, "T")
+	typeText(m, "build")
+
+	m.removeTab(1)
+	press(m, "enter")
+
+	assert.Contains(t, popupText(m), "build web isn't listed any more.")
+}
+
+func TestTIsUnboundWithoutATab(t *testing.T) {
+	m, _ := dockModel(t)
+
+	press(m, "T")
+
+	assert.Empty(t, m.popups)
+}
+
+func TestTIsRefusedOverAPopupAndTypedIntoAPrompt(t *testing.T) {
+	m := switcherModel(t)
+
+	press(m, "x", "T")
+	assert.Equal(t, m.tr.MenuTitle, m.popups[0].title)
+
+	press(m, "esc", "/", "T")
+	assert.Empty(t, m.popups)
+	assert.Equal(t, "T", m.filter.input.Value())
 }

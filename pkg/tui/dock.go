@@ -513,6 +513,54 @@ func (m *Model) focusDock() {
 	}
 }
 
+// openDockSwitcher is T: the tabs in a menu that filters as you type.
+func (m *Model) openDockSwitcher() {
+	if len(m.popups) > 0 || m.currentView() == filterView {
+		return
+	}
+
+	m.takeFilterPrompt()
+
+	items := make([]*menuItem, len(m.dock.tabs))
+	for i, tab := range m.dock.tabs {
+		name, id := m.stripLabel(i), tab.id
+		items[i] = &menuItem{
+			labelColumns: []string{name, m.dockSubtitle(tab), strings.Join(tab.args, " ")},
+			filterText:   tab.nameAndArgs(name),
+			onPress: func(m *Model) tea.Cmd {
+				m.goToTab(id, name)
+				return nil
+			},
+		}
+	}
+
+	m.openMenu(menuOptions{
+		title:      m.tr.DockTitle,
+		prompt:     m.tr.DockSwitcherPrompt,
+		items:      items,
+		selected:   m.dock.active,
+		hideCancel: true,
+		keepsOrder: true,
+	})
+}
+
+// nameAndArgs is what a filter finds a tab by: not the binary, which every tab has.
+func (t *dockTab) nameAndArgs(name string) string {
+	return name + " " + strings.Join(t.args[1:], " ")
+}
+
+// goToTab shows and focuses the tab, unless it has gone since it was listed.
+func (m *Model) goToTab(id int, name string) {
+	i := slices.IndexFunc(m.dock.tabs, func(t *dockTab) bool { return t.id == id })
+	if i < 0 {
+		m.openError(fmt.Sprintf(m.tr.PaletteItemGone, name))
+		return
+	}
+
+	m.selectTab(i)
+	m.focusDock()
+}
+
 // setDockHidden is a key's hide or show, remembered; a failure's comeback isn't.
 func (m *Model) setDockHidden(hidden bool) {
 	if m.dock.hidden == hidden {
@@ -602,6 +650,10 @@ func (m *Model) dockBindings() []*binding {
 	}
 	for _, key := range []string{"l", "right"} {
 		bindings = append(bindings, &binding{view: dockView, key: key, handler: sideways(1)})
+	}
+
+	if len(m.dock.tabs) > 0 {
+		bindings = append(bindings, &binding{key: "T", description: m.tr.SwitchCommand, noSelection: true, handler: do((*Model).openDockSwitcher)})
 	}
 
 	// Not in the dock, where t hides it and x would list both.

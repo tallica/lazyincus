@@ -50,6 +50,10 @@ type menuOptions struct {
 	flexColumns []utils.FlexColumn
 	// daemon: the menu is W's.
 	daemon bool
+	// keepsOrder: a filter's matches stay in the items' order.
+	keepsOrder bool
+	// prompt names the filter prompt, the palette's when "".
+	prompt string
 	// onConfirm makes the menu a checklist, handed the rows ticked on enter.
 	onConfirm func(picked []*menuItem) tea.Cmd
 }
@@ -65,7 +69,7 @@ func (m *Model) openMenu(opts menuOptions) {
 	}
 	padMenuItems(opts.items)
 
-	mn := &menu{menuOptions: opts, list: &panel{name: menuView, fuzzy: true, keepsOrder: opts.daemon}}
+	mn := &menu{menuOptions: opts, list: &panel{name: menuView, fuzzy: true, keepsOrder: opts.keepsOrder}}
 	mn.list.keep = func(i int) bool { return !mn.items[i].hideUntilFiltered || m.menuNeedle() != "" }
 	mn.list.filterText = func(i int) string { return mn.items[i].filterText }
 	mn.list.flex = func() []utils.FlexColumn { return mn.flexColumns }

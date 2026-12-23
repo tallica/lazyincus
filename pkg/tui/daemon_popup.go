@@ -98,6 +98,7 @@ func (m *Model) openDaemon(tab daemonTab, selected string) {
 		wide:        true,
 		flexColumns: m.daemonFlexColumns(tab),
 		daemon:      true,
+		keepsOrder:  true,
 	})
 
 	if tab == daemonOperations {

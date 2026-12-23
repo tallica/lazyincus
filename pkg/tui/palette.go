@@ -20,13 +20,7 @@ func (m *Model) openPaletteKey() {
 
 // openPalette: scoped to item, only view's actions on it.
 func (m *Model) openPalette(view, item string) {
-	// The palette takes the prompt over, from a list's filter or a search.
-	if m.filter.active {
-		m.clearFilter()
-	}
-
-	m.filter.active = true
-	m.filter.panel = menuView
+	m.takeFilterPrompt()
 
 	title, hint := m.tr.CommandPaletteTitle, m.tr.CommandPaletteHint
 	if item != "" {
@@ -36,6 +30,17 @@ func (m *Model) openPalette(view, item string) {
 	m.openMenu(menuOptions{title: title, subtitle: hint, items: m.paletteItems(view, item != ""), hideCancel: true})
 }
 
+// takeFilterPrompt is for a menu filtered as typed, from a list's filter or a search.
+func (m *Model) takeFilterPrompt() {
+	if m.filter.active {
+		m.clearFilter()
+	}
+
+	m.filter.active = true
+	m.filter.panel = menuView
+}
+
+// paletteOpen is true of T's menu too, which is typed into like the palette.
 func (m *Model) paletteOpen() bool {
 	mn := m.topMenu()
 

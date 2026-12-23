@@ -416,6 +416,9 @@ type TranslationSet struct {
 	QuitWait         string
 	QuitInterrupt    string
 	WaitingToQuit    string
+
+	SwitchCommand      string
+	DockSwitcherPrompt string
 }
 
 func englishSet() TranslationSet {
@@ -835,5 +838,8 @@ func englishSet() TranslationSet {
 		QuitWait:         "wait for them to end, then quit",
 		QuitInterrupt:    "interrupt them and quit",
 		WaitingToQuit:    "waiting for the commands to end",
+
+		SwitchCommand:      "go to a command",
+		DockSwitcherPrompt: "go to",
 	}
 }
