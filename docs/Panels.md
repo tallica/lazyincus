@@ -99,10 +99,10 @@ spinner showing them, and across restarts ([Config.md](Config.md#state)).
 its parent's keys, so `u` there doesn't run `up` again: `x` lists its own.
 
 `T`, from any view while the dock has a tab, lists the tabs newest first,
-each with its status as of opening and its command line. Typing filters
-them by title and command line, not by output nor by the program's name,
-and keeps that order; `enter` goes to the tab, showing a hidden dock and
-focusing it.
+each with its status as of opening, its title and its command line without
+the program's name. Typing filters them by title and that command line,
+not by output, and keeps that order; `enter` goes to the tab, showing a
+hidden dock and focusing it.
 
 `d` on a running verb asks first, then sends SIGINT to its process group,
 which holds whatever the command started too; operations already sent to

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tallica/lazyincus/pkg/commands"
@@ -1007,7 +1008,7 @@ func switcherTitles(m *Model) []string {
 	mn := m.topMenu()
 	titles := make([]string, 0, len(mn.list.shown))
 	for _, i := range mn.list.shown {
-		titles = append(titles, mn.items[i].labelColumns[0])
+		titles = append(titles, ansi.Strip(mn.items[i].labelColumns[1]))
 	}
 
 	return titles
@@ -1020,11 +1021,11 @@ func TestTListsTheDocksTabsWithStatusAndCommand(t *testing.T) {
 	press(m, "T")
 
 	shown := popupText(m)
-	assert.Regexp(t, `restart shop +✓ 0:41 +incus-compose restart`, shown)
-	assert.Regexp(t, `build web +✗ exit 1 +incus-compose build web`, shown)
-	assert.Regexp(t, `up shop +✓ 0:41 +incus-compose up --detach`, shown)
+	assert.Regexp(t, `✓ 0:41 +restart shop +restart `, shown)
+	assert.Regexp(t, `✗ exit 1 +build web +build web `, shown)
+	assert.Regexp(t, `✓ 0:41 +up shop +up --detach `, shown)
 	assert.Equal(t, []string{"restart shop", "build web", "up shop"}, switcherTitles(m))
-	assert.Equal(t, "build web", m.topMenu().selectedItem().labelColumns[0], "the tab on show is preselected")
+	assert.Equal(t, "build web", ansi.Strip(m.topMenu().selectedItem().labelColumns[1]), "the tab on show is preselected")
 	assert.Contains(t, screen(m)[39], "go to: ")
 
 	press(m, "tab")
@@ -1033,6 +1034,15 @@ func TestTListsTheDocksTabsWithStatusAndCommand(t *testing.T) {
 	press(m, "esc")
 	assert.Empty(t, m.popups)
 	assert.Equal(t, instancesView, m.currentView())
+}
+
+func TestTMarksARunningTab(t *testing.T) {
+	m := switcherModel(t)
+	m.dock.tabs[0].state = runRunning
+
+	press(m, "T")
+
+	assert.Regexp(t, `● running \d+:\d\d +restart shop`, popupText(m))
 }
 
 func TestTypingInTheSwitcherFiltersByTitleAndCommandInDockOrder(t *testing.T) {

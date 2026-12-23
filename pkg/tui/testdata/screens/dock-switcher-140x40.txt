@@ -17,8 +17,8 @@
 │                                             ││Disk:                                                                                      ▐
 │                                             ││  (no disk usage reported)                                                                 ▐
 │                ╭─Commands───────────────────────────────────────────────────────────────────────────────────────────────╮                ▐
-│                │build web ✗ exit 1 incus-compose build web                                                              │                ▐
-│                │up shop   ✓ 0:41   incus-compose up --detach                                                            │                ▐
+│                │✗ exit 1 build web build web                                                                            │                ▐
+│                │✓ 0:41   up shop   up --detach                                                                          │                ▐
 │                ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯                │
 │                                             ││    State:                                                                                 │
 │                                             ││    Host interface: veth144                                                                │

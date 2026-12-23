@@ -532,7 +532,7 @@ func (m *Model) openDockSwitcher() {
 	for i, tab := range m.dock.tabs {
 		name, id := m.stripLabel(i), tab.id
 		items[i] = &menuItem{
-			labelColumns: []string{name, m.dockSubtitle(tab), strings.Join(tab.args, " ")},
+			labelColumns: []string{m.dockStatus(tab), utils.ColoredString(name, color.FgCyan), strings.Join(tab.args[1:], " ")},
 			filterText:   tab.nameAndArgs(name),
 			onPress: func(m *Model) tea.Cmd {
 				m.goToTab(id, name)
@@ -821,6 +821,19 @@ func (m *Model) dockSubtitle(tab *dockTab) string {
 	}
 
 	return fmt.Sprintf(m.tr.RunExit, tab.code)
+}
+
+// dockStatus is the subtitle in the colours of W's statuses.
+func (m *Model) dockStatus(tab *dockTab) string {
+	status := m.dockSubtitle(tab)
+	switch {
+	case tab.state == runRunning || tab.state == runStopping:
+		return utils.ColoredString("● "+status, color.FgYellow)
+	case tab.state == runSucceeded || tab.state == runStopped && tab.following:
+		return utils.ColoredString(status, color.FgGreen)
+	}
+
+	return utils.ColoredString(status, color.FgRed)
 }
 
 // elapsed is m:ss, or h:mm:ss from an hour.
