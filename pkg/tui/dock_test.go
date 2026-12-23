@@ -152,6 +152,112 @@ func TestADaemonFailurePopsUpWhileTheDockIsHidden(t *testing.T) {
 	assert.Contains(t, popupText(m), "Starting instance dns-server: port 53 is taken")
 }
 
+func dockDrawn(m *Model) bool {
+	_, drawn := m.dims()[dockView]
+
+	return drawn
+}
+
+func TestTInTheDockHidesItAndTAgainShowsIt(t *testing.T) {
+	m, procs := dockModel(t)
+
+	press(m, "u")
+	(*procs)[0].emit("create network default_default: done\n")
+	untilDock(t, m, func() bool { return len(m.activeTab().lines) == 1 })
+	press(m, "t", "/", "n", "e", "t", "enter")
+	require.True(t, m.activeTab().pane.searching())
+
+	press(m, "t")
+
+	assert.False(t, dockDrawn(m))
+	assert.Equal(t, stacksView, m.currentView(), "the focus goes back")
+	assert.False(t, m.activeTab().pane.searching(), "the dock's search ends")
+	assert.Contains(t, dockText(m), "t: show dock")
+	assert.NotContains(t, dockText(m), "create network default_default: done")
+
+	press(m, "t")
+
+	assert.True(t, dockDrawn(m))
+	assert.Equal(t, dockView, m.currentView())
+	assert.Contains(t, dockText(m), "create network default_default: done")
+}
+
+func TestTIsDescribedByWhatItWillDo(t *testing.T) {
+	m, _ := dockModel(t)
+	press(m, "u")
+	descriptions := func() []string {
+		var all []string
+		for _, b := range m.optionsBindings(m.currentView()) {
+			if b.key == "t" {
+				all = append(all, b.description)
+			}
+		}
+
+		return all
+	}
+
+	assert.Equal(t, []string{"focus the command dock"}, descriptions())
+	press(m, "t")
+	assert.Equal(t, []string{"hide the command dock"}, descriptions())
+	press(m, "ctrl+p")
+	assert.NotContains(t, popupText(m), "focus the command dock", "the palette lists the dock's t alone")
+	press(m, "esc")
+	press(m, "t")
+	assert.Equal(t, []string{"show the command dock"}, descriptions())
+}
+
+func TestARunStartedWhileTheDockIsHiddenStaysHidden(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "M", "t", "t")
+
+	press(m, "u")
+
+	require.Len(t, *procs, 2)
+	assert.False(t, dockDrawn(m))
+	assert.Equal(t, 80, (*procs)[1].columns)
+
+	press(m, "t")
+	assert.Equal(t, m.dockColumns(), (*procs)[1].columns, "resized when the dock returns")
+}
+
+func TestADaemonFailurePopsUpWhileTHasHiddenTheDock(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "S", "t", "t")
+
+	m.failures.note(m.incus.RemoteName(), failedOperation("default", "port 53 is taken"))
+	(*procs)[0].finish(exec.Command("sh", "-c", "exit 1").Run())
+	untilDock(t, m, finished(m.activeTab()))
+
+	assert.Contains(t, popupText(m), "Starting instance dns-server: port 53 is taken")
+	assert.False(t, dockDrawn(m))
+}
+
+func TestAFailureWithNothingOnTheDaemonShowsTheHiddenDockOnItsTab(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "u", "M", "t", "t")
+	failing := m.dock.tabs[1]
+	require.NotSame(t, failing, m.activeTab())
+
+	(*procs)[0].finish(exec.Command("sh", "-c", "exit 1").Run())
+	untilDock(t, m, finished(failing))
+
+	assert.True(t, dockDrawn(m))
+	assert.Same(t, failing, m.activeTab())
+	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
+	assert.Empty(t, m.popups)
+}
+
+func TestAStoppedRunLeavesTheDockHidden(t *testing.T) {
+	m, procs := dockModel(t)
+	press(m, "M", "t", "d", "t")
+	require.False(t, dockDrawn(m))
+
+	(*procs)[0].finish(errors.New("signal: interrupt"))
+	untilDock(t, m, finished(m.activeTab()))
+
+	assert.False(t, dockDrawn(m))
+}
+
 func TestAVerbOnABusyStackIsRefusedWhileAnotherStackRuns(t *testing.T) {
 	root := t.TempDir()
 	m := start(t, options{
@@ -560,6 +666,7 @@ func TestDockScreens(t *testing.T) {
 	}{
 		{golden: "dock-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}},
 		{golden: "dock-two-tabs-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}},
+		{golden: "dock-hidden-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}, keys: []string{"t", "t"}},
 		{golden: "dock-focused-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up}, keys: []string{"t"}},
 		{golden: "dock-full-140x40", width: 140, height: 40, runs: []func(*testing.T, *Model){up, build}, keys: []string{"+", "+", "t"}},
 		{golden: "dock-portrait-84x50", width: 84, height: 50, runs: []func(*testing.T, *Model){up}},
@@ -721,7 +828,11 @@ func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 		t.Helper()
 		before := len(*procs)
 
-		press(m, "t", "r")
+		// A rerun leaves the dock focused, where t would hide it.
+		if !m.dockFocused() {
+			press(m, "t")
+		}
+		press(m, "r")
 		require.Contains(t, popupText(m), "Stack default, on "+home)
 		press(m, "y")
 		require.Len(t, *procs, before+1)

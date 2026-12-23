@@ -52,7 +52,7 @@ func (m *Model) dimensions(width, height int, information, appStatus string) map
 	sideWeight, mainWeight := m.midSectionWeights()
 
 	mainBox := &boxlayout.Box{Window: mainView, Weight: mainWeight}
-	if len(m.dock.tabs) > 0 {
+	if len(m.dock.tabs) > 0 && !m.dock.hidden {
 		mainBox = &boxlayout.Box{Direction: boxlayout.ROW, Weight: mainWeight, ConditionalChildren: m.mainChildren}
 	}
 

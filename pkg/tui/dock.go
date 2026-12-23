@@ -29,6 +29,8 @@ type dock struct {
 	tabs   []*dockTab
 	active int
 	nextID int
+	// hidden leaves the dock out of the layout, its tabs and runs kept.
+	hidden bool
 	// done closes at shutdown, when nothing reads the inbox any more.
 	done     chan struct{}
 	coalesce time.Duration
@@ -360,6 +362,12 @@ func (m *Model) onDockExit(msg dockExitMsg) tea.Cmd {
 	}
 	tab.pane.rerender(tab.content(m))
 
+	// With no popup to say why, a hidden dock comes back on the tab that does.
+	if m.dock.hidden && tab.state == runFailed && len(msg.failures) == 0 {
+		m.dock.hidden = false
+		m.selectTab(slices.Index(m.dock.tabs, tab))
+	}
+
 	if tab.then != nil {
 		cmds = append(cmds, tab.then())
 	}
@@ -487,8 +495,15 @@ func (m *Model) endDockSearch() {
 
 func (m *Model) focusDock() {
 	if len(m.dock.tabs) > 0 {
+		m.dock.hidden = false
 		m.focusView(dockView)
 	}
+}
+
+func (m *Model) hideDock() {
+	m.dock.hidden = true
+	m.endDockSearch()
+	m.returnFocus()
 }
 
 func (m *Model) scrollDock(direction int) {
@@ -539,6 +554,7 @@ func (m *Model) dockBindings() []*binding {
 		{view: dockView, key: "[", description: m.tr.PreviousRun, noSelection: true, handler: do(func(m *Model) { m.cycleTab(-1) })},
 		{view: dockView, key: "]", description: m.tr.NextRun, noSelection: true, handler: do(func(m *Model) { m.cycleTab(1) })},
 		{view: dockView, key: "/", description: m.tr.LcSearch, noSelection: true, handler: do((*Model).openSearch)},
+		{view: dockView, key: "t", description: m.tr.HideCommandDock, noSelection: true, handler: do((*Model).hideDock)},
 		{view: dockView, key: "home", handler: onTab(func(p *pane) { p.autoscroll, p.ox, p.oy = false, 0, 0 })},
 		{view: dockView, key: "end", handler: onTab(func(p *pane) { p.autoscroll = true })},
 	}
@@ -563,8 +579,13 @@ func (m *Model) dockBindings() []*binding {
 		bindings = append(bindings, &binding{view: dockView, key: key, handler: sideways(1)})
 	}
 
-	if len(m.dock.tabs) > 0 {
-		bindings = append(bindings, &binding{key: "t", description: m.tr.FocusDock, noSelection: true, handler: do((*Model).focusDock)})
+	// Not in the dock, where t hides it and x would list both.
+	if len(m.dock.tabs) > 0 && !m.dockFocused() {
+		description := m.tr.FocusDock
+		if m.dock.hidden {
+			description = m.tr.ShowCommandDock
+		}
+		bindings = append(bindings, &binding{key: "t", description: description, noSelection: true, handler: do((*Model).focusDock)})
 	}
 
 	return bindings

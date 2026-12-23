@@ -220,6 +220,9 @@ func (m *Model) options() string {
 	}
 	if len(m.dock.tabs) > 0 && !m.dockFocused() {
 		options["t"] = m.tr.Dock
+		if m.dock.hidden {
+			options["t"] = m.tr.ShowDock
+		}
 	}
 
 	if len(m.popups) > 0 {

@@ -70,18 +70,18 @@ Typed `:` lines, shells and editors still take the terminal, and
 Each run is a tab, newest first, titled with its verb and target as it
 started - `up shop`, with `@remote` for a stack on another remote than the
 session's, and numbered as it opens among the open tabs that share its
-title - and shown at once, the focus staying where it was. The tab on show
-says how its run is going on the frame's right: `running 0:12`,
-`stopping`, `✓ 0:41`, `✗ exit 1` or `✗ stopped`, and `✓ stopped` for a log
-follow, which only ends that way; the footer has a spinner per run going. A
-tab starts with the command line, then what the command writes, stdout and
-stderr together, following new output while scrolled to the bottom. The
-command's output is a terminal as wide as the dock, so incus-compose, from
-the version after 1.4.2, redraws its progress in place, in colour; its
-input isn't, so nothing can prompt. The tab follows the escape sequences
-that colour text or redraw whole lines and strips the rest, cuts a line at
-4 KiB, and keeps its last 5 000 lines. The strip keeps the tab on show
-whole, cutting or dropping the others.
+title - and shown at once, unless the dock is hidden, the focus staying
+where it was. The tab on show says how its run is going on the frame's
+right: `running 0:12`, `stopping`, `✓ 0:41`, `✗ exit 1` or `✗ stopped`, and
+`✓ stopped` for a log follow, which only ends that way; the footer has a
+spinner per run going. A tab starts with the command line, then what the
+command writes, stdout and stderr together, following new output while
+scrolled to the bottom. The command's output is a terminal as wide as the
+dock, so incus-compose, from the version after 1.4.2, redraws its progress
+in place, in colour; its input isn't, so nothing can prompt. The tab
+follows the escape sequences that colour text or redraw whole lines and
+strips the rest, cuts a line at 4 KiB, and keeps its last 5 000 lines. The
+strip keeps the tab on show whole, cutting or dropping the others.
 
 The dock takes a third of the column, from 5 to 15 rows, and two thirds
 while focused; 3 rows, the strip and the last line, in a column under 11;
@@ -90,10 +90,13 @@ full screen (`+`) it's the whole column while focused, and hidden while
 main is.
 
 `t` focuses it, while it has a tab, as the footer says, and `esc` goes
-back: from main, to main, still showing its list's tab. `[` and `]` switch
-tabs, the scroll keys scroll the one on show, and `/`, `n` and `N` search
-it; switching tabs ends the search. The dock doesn't take its parent's
-keys, so `u` there doesn't run `up` again: `x` lists its own.
+back: from main, to main, still showing its list's tab. `t` in the dock
+hides it, ending its search, and gives the focus back; `t` again shows and
+focuses it. A hidden dock stays hidden through new runs, the footer's
+spinner showing them. `[` and `]` switch tabs, the scroll keys scroll the
+one on show, and `/`, `n` and `N` search it; switching tabs ends the
+search. The dock doesn't take its parent's keys, so `u` there doesn't run
+`up` again: `x` lists its own.
 
 `d` on a running verb asks first, then sends SIGINT to its process group,
 which holds whatever the command started too; operations already sent to
@@ -119,7 +122,8 @@ A verb that fails on the daemon gets its errors written into its tab, as
 the [Services](#services) panel gathers them, and the footer says so for a
 few seconds; the Error popup opens only when the dock can't be seen. A
 non-zero exit with nothing failing on the daemon shows only in the tab's
-status.
+status, so a dock hidden with `t` comes back on that tab, the focus staying
+where it was; a run stopped with `d` doesn't bring it back.
 
 Quitting with a run going always asks: wait for the runs to end, stopping
 those that never would on their own, or interrupt them all, as `d` does,
