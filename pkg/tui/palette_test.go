@@ -184,10 +184,10 @@ func TestThePaletteGoesToADockTab(t *testing.T) {
 	press(m, "t", "t")
 
 	press(m, "ctrl+p")
-	assert.NotContains(t, popupText(m), "incus-compose build web")
+	assert.NotRegexp(t, `Commands +build web`, popupText(m))
 
 	typeText(m, "build web")
-	assert.Regexp(t, `Commands +build web +incus-compose build web`, popupText(m))
+	assert.Regexp(t, `Commands +build web +build web `, popupText(m))
 
 	press(m, "enter")
 	assert.Empty(t, m.popups)

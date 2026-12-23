@@ -212,7 +212,7 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 
 	for i, tab := range m.dock.tabs {
 		name, id := m.stripLabel(i), tab.id
-		addItem(dockView, name, strings.Join(tab.args, " "), tab.nameAndArgs(name),
+		addItem(dockView, name, strings.Join(tab.args[1:], " "), tab.nameAndArgs(name),
 			func(m *Model) bool { return m.goToTab(id, name) })
 	}
 
