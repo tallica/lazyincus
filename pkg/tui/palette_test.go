@@ -196,6 +196,13 @@ func TestThePaletteGoesToADockTab(t *testing.T) {
 	assert.Equal(t, "build web", m.activeTab().title)
 }
 
+func TestThePaletteFromTheDockNamesNoRowForTheDocksKeys(t *testing.T) {
+	m := switcherModel(t)
+	press(m, "t")
+
+	assert.Regexp(t, `stop the command, or close its tab +│`, openPaletteWith(m, "close its tab"))
+}
+
 func TestTabOnADockTabListsTheDocksActions(t *testing.T) {
 	m := switcherModel(t)
 

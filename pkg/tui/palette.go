@@ -95,7 +95,8 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 
 		target := ""
 		var stillSelected func() bool
-		if source, ok := sources[view]; ok && b.view != "" {
+		// The dock's own keys act on its tab, not on the list's selected row.
+		if source, ok := sources[view]; ok && b.view != "" && b.view != dockView {
 			var selected bool
 			if target, stillSelected, selected = source.selected(); !selected && !b.noSelection {
 				return
