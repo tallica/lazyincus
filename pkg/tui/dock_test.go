@@ -893,6 +893,26 @@ func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 	assert.Equal(t, "up default", m.activeTab().title)
 }
 
+func TestARefusedRerunNamesTheStacksRemoteAsSeenNow(t *testing.T) {
+	m := start(t, options{
+		compose: true, localStack: testStack(t, t.TempDir(), "default", "web"), remotes: pve01(),
+		configure: dockConfig,
+	}, 140, 40)
+	procs := withFakeRuns(m)
+	home := m.incus.RemoteName()
+
+	press(m, "1", "u")
+	(*procs)[0].finish(nil)
+	untilDock(t, m, finished(m.activeTab()))
+	press(m, "u", "t", "]")
+	run(m, m.switchToRemote("pve01"))
+
+	press(m, "r", "y")
+
+	require.Len(t, *procs, 2)
+	assert.Contains(t, popupText(m), "`up` is still running on default on "+home)
+}
+
 // lastEnv is name's value for the child: exec.Cmd keeps the last of a duplicate.
 func lastEnv(cmd *exec.Cmd, name string) string {
 	value := ""

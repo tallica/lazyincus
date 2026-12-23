@@ -447,8 +447,9 @@ func (m *Model) dockRerun() tea.Cmd {
 }
 
 func (m *Model) rerun(tab *dockTab) tea.Cmd {
-	// Before the old tab goes, so a refusal leaves it.
-	if refusal := m.dockRefusal(&tab.dockSpec, m.dockRuns()); refusal != "" {
+	// Checked first, so a refusal keeps the tab; a fresh spec, as the session may have moved.
+	spec := m.stackSpec(tab.target, tab.verb, tab.label, tab.following)
+	if refusal := m.dockRefusal(spec, m.dockRuns()); refusal != "" {
 		m.openError(refusal)
 		return nil
 	}
