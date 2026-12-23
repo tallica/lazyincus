@@ -398,6 +398,8 @@ type TranslationSet struct {
 	HideCommandDock  string
 	StopOrCloseRun   string
 	RerunCommand     string
+	CopyOutput       string
+	OutputOf         string
 	PreviousRun      string
 	NextRun          string
 	RunRunning       string
@@ -820,6 +822,8 @@ func englishSet() TranslationSet {
 		HideCommandDock:  "hide the command dock",
 		StopOrCloseRun:   "stop the command, or close its tab",
 		RerunCommand:     "run the command again",
+		CopyOutput:       "copy the command's output",
+		OutputOf:         "output of %s",
 		PreviousRun:      "previous command",
 		NextRun:          "next command",
 		RunRunning:       "running %s",

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -729,6 +730,25 @@ func TestTheDocksFrameHoldsAroundUnicodeOutput(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestYInTheDockCopiesTheOutputUncut(t *testing.T) {
+	m, procs := dockModel(t)
+	copied := filepath.Join(t.TempDir(), "copied")
+	m.cfg.UserConfig.OS.CopyToClipboardCommand = "tee " + copied
+	press(m, "u", "t")
+
+	long := strings.Repeat("日本語 e\u0301 ", 60)
+	(*procs)[0].emit("\x1b[31mfailed\x1b[0m\tshop\n" + long + "end\n")
+	tab := m.activeTab()
+	untilDock(t, m, func() bool { return len(tab.lines) == 2 })
+
+	press(m, "y")
+
+	got, err := os.ReadFile(copied)
+	require.NoError(t, err)
+	assert.Equal(t, ansi.Strip(tab.command)+"\nfailed\tshop\n"+long+"end\n", string(got))
+	assert.Regexp(t, "^copied to clipboard: output of "+tab.status+" ", footer(m))
 }
 
 // dockScreenRun is a finished run for the goldens: lines, then err, 41 seconds in.

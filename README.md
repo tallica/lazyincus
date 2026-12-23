@@ -215,7 +215,7 @@ and never does while it's down.
 | `/` | Filter; in the main panel, search it: `n` / `N` step through the matches, `esc` clears them |
 | `:` | Run an `incus` command you type, on the focused side panel's remote and starting from its selected row's `--project`; split on spaces outside quotes, never through a shell; `tab` completes, `↑` / `↓` recall earlier lines, and a failure on the daemon pops up its error ([demo](https://asciinema.org/a/1268864)) |
 | `;` | Stacks and Services panels: run an `incus-compose` command you type in the stack's directory, on its remote; on a service, its name waits after the cursor; `tab` completes, `↑` / `↓` recall earlier lines |
-| `t` | Focus the [command dock](docs/Panels.md#the-command-dock), while it has a tab: `[`/`]` switch tabs, `d` stops a run or closes a finished tab, `r` runs a finished one again; `t` in the dock hides it, `t` again brings it back |
+| `t` | Focus the [command dock](docs/Panels.md#the-command-dock), while it has a tab: `[`/`]` switch tabs, `d` stops a run or closes a finished tab, `r` runs a finished one again, `y` copies its output; `t` in the dock hides it, `t` again brings it back |
 | `T` | List the dock's commands with their status, while it has a tab: type to filter, `enter` goes to one |
 | `x` / `?` | Keybinding menu |
 | `ctrl+p` | Command palette: every panel's actions, filtered as you type, each with the item it acts on; one on another panel focuses it first. Typing also lists every item the panels list, and the dock's commands: `enter` goes to it, `tab` lists its actions ([demo](https://asciinema.org/a/1268020)) |

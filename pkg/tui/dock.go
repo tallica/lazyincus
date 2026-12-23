@@ -466,6 +466,16 @@ func (m *Model) rerun(tab *dockTab) tea.Cmd {
 	return cmd
 }
 
+// copyRun is y: all the tab holds, uncut and without its colours.
+func (m *Model) copyRun() tea.Cmd {
+	tab := m.activeTab()
+	if tab == nil {
+		return nil
+	}
+
+	return m.copyNamed(fmt.Sprintf(m.tr.OutputOf, tab.status), utils.Decolorise(tab.content(m))+"\n")
+}
+
 // removeTab drops a finished tab; the dock, and its focus, go with the last.
 func (m *Model) removeTab(i int) {
 	m.endDockSearch()
@@ -633,6 +643,7 @@ func (m *Model) dockBindings() []*binding {
 	bindings := []*binding{
 		{view: dockView, key: "esc", description: m.tr.Return, noSelection: true, handler: do((*Model).returnFocus)},
 		{view: dockView, key: "d", description: m.tr.StopOrCloseRun, noSelection: true, handler: (*Model).dockStop},
+		{view: dockView, key: "y", description: m.tr.CopyOutput, noSelection: true, handler: (*Model).copyRun},
 		{view: dockView, key: "[", description: m.tr.PreviousRun, noSelection: true, handler: do(func(m *Model) { m.cycleTab(-1) })},
 		{view: dockView, key: "]", description: m.tr.NextRun, noSelection: true, handler: do(func(m *Model) { m.cycleTab(1) })},
 		{view: dockView, key: "/", description: m.tr.LcSearch, noSelection: true, handler: do((*Model).openSearch)},

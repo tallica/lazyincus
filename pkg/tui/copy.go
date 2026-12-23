@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -19,7 +20,9 @@ type copyValue struct {
 
 type copiedMsg struct {
 	value string
-	err   error
+	// name is what the footer says was copied, "" for the value itself.
+	name string
+	err  error
 }
 
 // copyMenu: each value beside its label, empty ones left out.
@@ -45,16 +48,24 @@ func (m *Model) copyMenu(values ...copyValue) {
 }
 
 func (m *Model) copyToClipboard(value string) tea.Cmd {
+	return m.copyNamed("", value)
+}
+
+func (m *Model) copyNamed(name, value string) tea.Cmd {
 	osCommand, command := m.os, m.cfg.UserConfig.OS.CopyToClipboardCommand
 
-	return func() tea.Msg { return copiedMsg{value: value, err: osCommand.CopyToClipboard(command, value)} }
+	return func() tea.Msg {
+		return copiedMsg{value: value, name: name, err: osCommand.CopyToClipboard(command, value)}
+	}
 }
 
 func (m *Model) onCopied(msg copiedMsg) tea.Cmd {
+	name := cmp.Or(msg.name, msg.value)
+
 	// OSC 52 (docs/Config.md, oS.copyToClipboardCommand).
 	if errors.Is(msg.err, commands.ErrNoClipboardCommand) {
 		return tea.Batch(tea.SetClipboard(msg.value),
-			m.withTransientStatus(fmt.Sprintf("%s %s", m.tr.SentToTerminalClipboard, msg.value), 2*time.Second))
+			m.withTransientStatus(fmt.Sprintf("%s %s", m.tr.SentToTerminalClipboard, name), 2*time.Second))
 	}
 
 	if msg.err != nil {
@@ -62,7 +73,7 @@ func (m *Model) onCopied(msg copiedMsg) tea.Cmd {
 		return nil
 	}
 
-	return m.withTransientStatus(fmt.Sprintf("%s %s", m.tr.CopiedToClipboard, msg.value), 2*time.Second)
+	return m.withTransientStatus(fmt.Sprintf("%s %s", m.tr.CopiedToClipboard, name), 2*time.Second)
 }
 
 func (m *Model) instanceCopy(instance *commands.Instance) tea.Cmd {

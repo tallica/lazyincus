@@ -118,6 +118,9 @@ takes the tab's place. It asks first, naming the command and the remote,
 except for a log follow. A read-only remote refuses it, a log follow again
 excepted.
 
+`y` copies all the tab holds, command line included: whole lines rather
+than what fits the dock, without colours.
+
 One run per stack at a time: incus-compose has no lock of its own, so a
 second verb on a stack with one going is refused, naming the verb, until
 it ends. Different stacks run side by side, up to 8 at once; a finished

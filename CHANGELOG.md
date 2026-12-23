@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `t` in the dock hides it, remembered across restarts; `t` again or a failed command brings it back.
 - `T` lists the dock's commands with their status: type to filter, `enter` to go to one; `ctrl+p` finds them too.
 - `r` on a finished dock tab runs its command again in the same tab, asking first.
+- `y` in the dock copies the tab's whole output, uncut and without colours.
 - The dock shows incus-compose's live progress, redrawn in place and in colour, with a version newer than 1.4.2.
 
 ### Changed
