@@ -807,6 +807,25 @@ func TestRIsRefusedOnTheTabsReadOnlyRemote(t *testing.T) {
 	assert.Len(t, *procs, 1)
 }
 
+func TestRKeepsTheTabsSlotAndNumberAmongAlikeOnes(t *testing.T) {
+	m, procs := dockModel(t)
+	for i := range 2 {
+		press(m, "u")
+		(*procs)[i].finish(nil)
+		untilDock(t, m, finished(m.activeTab()))
+	}
+	newer := m.dock.tabs[0]
+
+	press(m, "t", "]", "r", "y")
+
+	require.Len(t, *procs, 3)
+	require.Len(t, m.dock.tabs, 2)
+	assert.Same(t, newer, m.dock.tabs[0])
+	assert.Same(t, m.dock.tabs[1], m.activeTab())
+	assert.Equal(t, 1, m.activeTab().n)
+	assert.Contains(t, dockText(m), "up default #2 - up default #1")
+}
+
 // A read-only session doesn't stop it either: the tab's remote is the one that counts.
 func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 	m := start(t, options{

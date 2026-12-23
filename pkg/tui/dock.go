@@ -31,6 +31,9 @@ type dock struct {
 	nextID int
 	// hidden leaves the dock out of the layout, its tabs and runs kept.
 	hidden bool
+	// replacing is the tab r is running again, gone from slot replacingAt.
+	replacing   *dockTab
+	replacingAt int
 	// done closes at shutdown, when nothing reads the inbox any more.
 	done     chan struct{}
 	coalesce time.Duration
@@ -201,8 +204,7 @@ func (m *Model) dockRefusal(spec *dockSpec, inDock bool) string {
 	return ""
 }
 
-// openTab adds spec's tab first, running, and makes it the one on show;
-// the oldest finished tab goes when the dock is full.
+// openTab shows spec's run as a tab; a rerun's takes the old one's place.
 func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 	if len(m.dock.tabs) >= maxRuns {
 		for i := len(m.dock.tabs) - 1; i >= 0; i-- {
@@ -228,17 +230,25 @@ func (m *Model) openTab(spec *dockSpec, cmd *exec.Cmd) *dockTab {
 			tab.n = max(tab.n, o.n+1)
 		}
 	}
+	at := 0
+	if old := m.dock.replacing; old != nil {
+		at = m.dock.replacingAt
+		// Under a new title, the old number could be taken.
+		if old.title == tab.title {
+			tab.n = old.n
+		}
+	}
 	if tab.n > 1 {
 		tab.status = fmt.Sprintf("%s #%d", spec.title, tab.n)
 	}
 	tab.pane.begin(false, true)
 	tab.pane.rerender(tab.content(m))
 
-	if len(m.dock.tabs) > 0 {
+	if len(m.dock.tabs) > 0 && m.dock.active >= at {
 		m.dock.active++
 	}
-	m.dock.tabs = slices.Insert(m.dock.tabs, 0, tab)
-	m.selectTab(0)
+	m.dock.tabs = slices.Insert(m.dock.tabs, at, tab)
+	m.selectTab(at)
 	m.addStatus(appStatus{name: tab.status, waiting: true})
 
 	return tab
@@ -445,9 +455,11 @@ func (m *Model) rerun(tab *dockTab) tea.Cmd {
 
 	if i := slices.Index(m.dock.tabs, tab); i >= 0 {
 		m.removeTab(i)
+		m.dock.replacing, m.dock.replacingAt = tab, i
 	}
 
 	cmd := tab.again()
+	m.dock.replacing = nil
 	m.focusDock()
 
 	return cmd
