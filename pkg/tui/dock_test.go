@@ -207,6 +207,21 @@ func TestTIsDescribedByWhatItWillDo(t *testing.T) {
 	assert.Equal(t, []string{"show the command dock"}, descriptions())
 }
 
+func TestTLeavesAnOpenPopupAlone(t *testing.T) {
+	m, _ := dockModel(t)
+	press(m, "u", "x")
+
+	press(m, "t")
+
+	require.Len(t, m.popups, 1)
+	assert.Equal(t, menuView, m.currentView())
+
+	press(m, "esc")
+	openPaletteWith(m, "focus the command dock")
+	press(m, "enter")
+	assert.Equal(t, dockView, m.currentView(), "a menu closes before its item runs")
+}
+
 func TestARunStartedWhileTheDockIsHiddenStaysHidden(t *testing.T) {
 	m, procs := dockModel(t)
 	press(m, "M", "t", "t")

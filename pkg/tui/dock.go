@@ -513,6 +513,13 @@ func (m *Model) focusDock() {
 	}
 }
 
+// focusDockKey is t outside the dock: focusing it would dismiss an open popup.
+func (m *Model) focusDockKey() {
+	if len(m.popups) == 0 {
+		m.focusDock()
+	}
+}
+
 // openDockSwitcher is T: the tabs in a menu that filters as you type.
 func (m *Model) openDockSwitcher() {
 	if len(m.popups) > 0 || m.currentView() == filterView {
@@ -664,7 +671,7 @@ func (m *Model) dockBindings() []*binding {
 		if m.dock.hidden {
 			description = m.tr.ShowCommandDock
 		}
-		bindings = append(bindings, &binding{key: "t", description: description, noSelection: true, handler: do((*Model).focusDock)})
+		bindings = append(bindings, &binding{key: "t", description: description, noSelection: true, handler: do((*Model).focusDockKey)})
 	}
 
 	return bindings
