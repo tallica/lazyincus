@@ -508,13 +508,25 @@ func (m *Model) endDockSearch() {
 
 func (m *Model) focusDock() {
 	if len(m.dock.tabs) > 0 {
-		m.dock.hidden = false
+		m.setDockHidden(false)
 		m.focusView(dockView)
 	}
 }
 
+// setDockHidden is a key's hide or show, remembered; a failure's comeback isn't.
+func (m *Model) setDockHidden(hidden bool) {
+	if m.dock.hidden == hidden {
+		return
+	}
+
+	m.dock.hidden = hidden
+	if err := m.cfg.SetDockHidden(hidden); err != nil {
+		m.incus.Log.Warn().Err(err).Send()
+	}
+}
+
 func (m *Model) hideDock() {
-	m.dock.hidden = true
+	m.setDockHidden(true)
 	m.endDockSearch()
 	m.returnFocus()
 }

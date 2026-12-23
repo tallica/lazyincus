@@ -93,10 +93,10 @@ main is.
 back: from main, to main, still showing its list's tab. `t` in the dock
 hides it, ending its search, and gives the focus back; `t` again shows and
 focuses it. A hidden dock stays hidden through new runs, the footer's
-spinner showing them. `[` and `]` switch tabs, the scroll keys scroll the
-one on show, and `/`, `n` and `N` search it; switching tabs ends the
-search. The dock doesn't take its parent's keys, so `u` there doesn't run
-`up` again: `x` lists its own.
+spinner showing them, and across restarts ([Config.md](Config.md#state)).
+`[` and `]` switch tabs, the scroll keys scroll the one on show, and `/`,
+`n` and `N` search it; switching tabs ends the search. The dock doesn't take
+its parent's keys, so `u` there doesn't run `up` again: `x` lists its own.
 
 `d` on a running verb asks first, then sends SIGINT to its process group,
 which holds whatever the command started too; operations already sent to
@@ -123,7 +123,8 @@ the [Services](#services) panel gathers them, and the footer says so for a
 few seconds; the Error popup opens only when the dock can't be seen. A
 non-zero exit with nothing failing on the daemon shows only in the tab's
 status, so a dock hidden with `t` comes back on that tab, the focus staying
-where it was; a run stopped with `d` doesn't bring it back.
+where it was; a run stopped with `d` doesn't bring it back. That comeback
+isn't remembered: the next start still has the dock hidden.
 
 Quitting with a run going always asks: wait for the runs to end, stopping
 those that never would on their own, or interrupt them all, as `d` does,

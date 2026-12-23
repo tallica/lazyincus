@@ -22,6 +22,8 @@ type AppState struct {
 
 	// SkipConfirm names the confirmations answered "yes, don't ask again".
 	SkipConfirm []string `yaml:"skipConfirm,omitempty"`
+
+	DockHidden bool `yaml:"dockHidden,omitempty"`
 }
 
 // ErrStackListed is AddStack refusing a directory already saved.
@@ -112,6 +114,21 @@ func (c *AppConfig) SkipConfirm(id string) error {
 		if !slices.Contains(state.SkipConfirm, id) {
 			state.SkipConfirm = append(state.SkipConfirm, id)
 		}
+
+		return nil
+	})
+}
+
+// DockHidden is whether the dock was left hidden; shown with an unreadable state.
+func (c *AppConfig) DockHidden() bool {
+	state, err := c.LoadAppState()
+
+	return err == nil && state.DockHidden
+}
+
+func (c *AppConfig) SetDockHidden(hidden bool) error {
+	return c.updateAppState(func(state *AppState) error {
+		state.DockHidden = hidden
 
 		return nil
 	})

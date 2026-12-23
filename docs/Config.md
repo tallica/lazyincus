@@ -114,9 +114,10 @@ for (`pve01:/home/me/deployments/caddy`). One with no remote - from
 before stacks had one, or typed in by hand - is pinned to the remote
 lazyincus starts on, the next time it starts. A `skipConfirm`
 list holds the confirmations answered with `a`, "yes, don't ask again"
-(`recreate`, `recreate-pull`); delete a name to be asked again. lazyincus
-writes it, where `config.yml` is only ever yours to change. It's safe to edit by hand, and
-a missing file is an empty list.
+(`recreate`, `recreate-pull`); delete a name to be asked again.
+`dockHidden: true` leaves the [command dock](Panels.md#the-command-dock)
+hidden. lazyincus writes the file, where `config.yml` is only ever yours to
+change. It's safe to edit by hand, and a missing file remembers nothing.
 
 `history.yml`, beside it, is the lines run from the `:` and `;` prompts,
 oldest first, as `incus` and `compose` lists, for

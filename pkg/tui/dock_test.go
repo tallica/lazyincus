@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -256,6 +257,55 @@ func TestAStoppedRunLeavesTheDockHidden(t *testing.T) {
 	untilDock(t, m, finished(m.activeTab()))
 
 	assert.False(t, dockDrawn(m))
+}
+
+func TestAHiddenDockIsRememberedAcrossRestarts(t *testing.T) {
+	m, _, _ := composeModel(t, options{configure: dockConfig, state: "dockHidden: true\n"})
+	procs := withFakeRuns(m)
+
+	press(m, "u")
+
+	require.Len(t, *procs, 1)
+	assert.False(t, dockDrawn(m))
+	assert.Contains(t, dockText(m), "t: show dock")
+
+	press(m, "t")
+	assert.True(t, dockDrawn(m))
+	assert.False(t, m.cfg.DockHidden(), "showing it is remembered")
+
+	press(m, "t")
+	assert.True(t, m.cfg.DockHidden(), "as is hiding it")
+}
+
+func TestAComebackAfterAFailureIsNotRemembered(t *testing.T) {
+	m, _, _ := composeModel(t, options{configure: dockConfig, state: "dockHidden: true\n"})
+	procs := withFakeRuns(m)
+	press(m, "u")
+	require.False(t, dockDrawn(m))
+
+	(*procs)[0].finish(exec.Command("sh", "-c", "exit 1").Run())
+	untilDock(t, m, finished(m.activeTab()))
+
+	require.True(t, dockDrawn(m))
+	assert.True(t, m.cfg.DockHidden())
+
+	press(m, "t")
+	assert.Equal(t, dockView, m.currentView())
+	assert.True(t, m.cfg.DockHidden(), "focusing a dock already shown changes nothing")
+}
+
+func TestAStateThatCantBeWrittenStillHidesTheDock(t *testing.T) {
+	m, _ := dockModel(t)
+	press(m, "u")
+	broken := []byte("stacks: [unclosed\n")
+	require.NoError(t, os.WriteFile(m.cfg.StateFilename(), broken, 0o600))
+
+	press(m, "t", "t")
+
+	assert.False(t, dockDrawn(m))
+	content, err := os.ReadFile(m.cfg.StateFilename())
+	require.NoError(t, err)
+	assert.Equal(t, broken, content)
 }
 
 func TestAVerbOnABusyStackIsRefusedWhileAnotherStackRuns(t *testing.T) {

@@ -179,7 +179,7 @@ func NewModel(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i
 		inbox:            make(chan tea.Msg, inboxSize),
 		failures:         &failureWatches{},
 		spawn:            spawnProcess,
-		dock:             dock{done: make(chan struct{}), coalesce: runCoalesce},
+		dock:             dock{done: make(chan struct{}), coalesce: runCoalesce, hidden: cfg.DockHidden()},
 		now:              time.Now,
 		cancelMain:       func() {},
 		streamEvents:     true,
