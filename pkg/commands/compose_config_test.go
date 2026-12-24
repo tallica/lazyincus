@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -99,4 +100,26 @@ func TestParseComposeHashes(t *testing.T) {
 		map[string]string{"db": "v1:bbb", "web": "v1:aaa"},
 		parseComposeHashes("db v1:bbb\n\nweb v1:aaa\nwarning: something odd\n"))
 	assert.Empty(t, parseComposeHashes(""))
+}
+
+func TestLoadComposeStackIgnoresWarnings(t *testing.T) {
+	c := NewDummyIncusCommand()
+	c.OSCommand.command = func(_ string, args ...string) *exec.Cmd {
+		output := `{"name": "caddy", "services": {"web": {}}}`
+		if args[1] == "--hash" {
+			output = "web v1:a"
+		}
+
+		return exec.Command("sh", "-c", `echo "20:13:35 WRN a warning" >&2; echo "$1"`, "sh", output)
+	}
+
+	stack := c.LoadComposeStack(t.TempDir())
+
+	assert.NoError(t, stack.Err)
+	assert.Equal(t, "caddy", stack.Name)
+	assert.Len(t, stack.Services, 1)
+	assert.Equal(t, "v1:a", stack.Services[0].Hash)
+
+	_, err := c.ComposeStackConfig(t.TempDir())
+	assert.NoError(t, err)
 }

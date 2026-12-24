@@ -39,6 +39,10 @@ func (m *Model) render() string {
 		place(mainView, m.mainFrame(d))
 	}
 
+	if d, ok := dims[dockView]; ok {
+		place(dockView, m.dockFrame(d))
+	}
+
 	if d, ok := dims[optionsView]; ok {
 		w, _ := size(d)
 		place(optionsView, fit(tint(m.options(), m.theme.options), w))
@@ -213,6 +217,12 @@ func (m *Model) options() string {
 		"← → ↑ ↓":   m.tr.Navigate,
 		"q":         m.tr.Quit,
 		"x":         m.tr.Menu,
+	}
+	if len(m.dock.tabs) > 0 && !m.dockFocused() {
+		options["t"] = m.tr.Dock
+		if m.dock.hidden {
+			options["t"] = m.tr.ShowDock
+		}
 	}
 
 	if len(m.popups) > 0 {

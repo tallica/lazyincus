@@ -144,11 +144,31 @@ func (m *Model) runTyped(cmd *exec.Cmd, line string, history config.History, rem
 	}
 
 	project := cliProject(cmd.Args[1:])
+
+	var spec *dockSpec
 	if stack != nil {
 		project = stack.project
+
+		verb, following, dock := composeLine(cmd.Args[1:])
+		following = following || !dock && slices.Contains(followingVerbs, verb)
+
+		title := strings.TrimSpace(line)
+		if stack.service == "" || !slices.Contains(cmd.Args[1:], stack.service) {
+			title += " " + stack.project
+		}
+
+		spec = m.stackSpec(*stack, verb, title, following)
+		if !dock {
+			if refusal := m.dockRefusal(spec, false); refusal != "" {
+				m.openError(refusal)
+				return nil
+			}
+
+			spec = nil
+		}
 	}
 
-	return m.runWatched(cmd, remote, project, func(failures []daemonFailure) tea.Cmd {
+	return m.runWatched(cmd, remote, project, spec, func(failures []daemonFailure) tea.Cmd {
 		if stack != nil {
 			m.stackCache.forget(stack.dir)
 		}
@@ -280,4 +300,138 @@ func (m *Model) typedCommandProject(view string) string {
 	}
 
 	return m.incus.ProjectName()
+}
+
+// composeFlags: urfave/cli lets every verb take incus-compose's global flags too.
+var composeFlags = map[string]bool{
+	"remote": true, "server-url": true, "client-cert-file": true, "client-key-file": true,
+	"server-fingerprint": true, "ansi": true, "env-file": true, "profile": true,
+	"project-directory": true, "P": true, "project-name": true, "p": true,
+	"storage-pool": true, "image-cache": true, "global-project": true, "file": true, "f": true,
+	"workers": true, "os-env": false, "E": false, "debug": false, "trace": false,
+	"allow-remote-mounts": false,
+}
+
+// upFlags: an unknown flag might take a -d after it as its value.
+var upFlags = map[string]bool{
+	"recreate": false, "no-start": false, "timeout": true, "dependency-timeout": true,
+	"scale": true, "pull": true, "build": false, "builder": true, "no-build": false,
+	"no-deps": false, "detach": false, "d": false, "no-healthd": false,
+	"external-healthd": false, "healthd-binary": true, "healthd-incus": true,
+	"healthd-network": true, "healthd-scope": true, "no-dns": false,
+	"network-driver": true, "network-uplink": true, "allow-local-storage": false,
+	"remove-orphans": false,
+}
+
+var dockVerbs = []string{
+	"ps", "list", "config", "version",
+	"start", "stop", "restart", "kill", "pause", "unpause", "down", "pull", "build",
+}
+
+var dockBackupVerbs = []string{"create", "list", "delete", "verify"}
+
+// composeLine: only a known verb may run in the dock, as an attached up there would be torn down by d.
+func composeLine(args []string) (string, bool, bool) {
+	at := composeVerbAt(args)
+	if at < 0 {
+		return "", false, false
+	}
+
+	verb, rest := args[at], args[at+1:]
+	if end := slices.Index(rest, "--"); end >= 0 {
+		rest = rest[:end]
+	}
+
+	switch {
+	case slices.Contains(dockVerbs, verb):
+		return verb, false, true
+	case verb == "up":
+		return verb, false, detached(rest)
+	case verb == "logs":
+		return verb, hasFlag(rest, "f", "follow"), true
+	case verb != "backup":
+		return verb, false, false
+	}
+
+	at = composeVerbAt(rest)
+	if at < 0 {
+		return verb, false, false
+	}
+
+	sub := rest[at]
+	verb += " " + sub
+
+	switch {
+	case slices.Contains(dockBackupVerbs, sub):
+		return verb, false, true
+	case sub == "restore":
+		return verb, false, hasFlag(rest[at+1:], "yes")
+	}
+
+	return verb, false, false
+}
+
+// flagName: urfave/cli reads "-x" and "--x" alike.
+func flagName(arg string) (string, bool) {
+	if arg == "-" || !strings.HasPrefix(arg, "-") {
+		return "", false
+	}
+
+	name, _, inline := strings.Cut(strings.TrimPrefix(arg[1:], "-"), "=")
+
+	return name, inline
+}
+
+func composeVerbAt(args []string) int {
+	for i := 0; i < len(args); i++ {
+		name, inline := flagName(args[i])
+		if name == "" && args[i] != "--" {
+			return i
+		}
+
+		valued, known := composeFlags[name]
+		if !known {
+			return -1
+		}
+
+		if valued && !inline {
+			i++
+		}
+	}
+
+	return -1
+}
+
+func detached(args []string) bool {
+	detach := false
+
+	for i := 0; i < len(args); i++ {
+		name, inline := flagName(args[i])
+		if name == "" {
+			continue
+		}
+
+		valued, known := upFlags[name]
+		if !known {
+			valued, known = composeFlags[name]
+		}
+
+		switch {
+		case !known:
+			return false
+		case name == "detach" || name == "d":
+			detach = !inline
+		case valued && !inline:
+			i++
+		}
+	}
+
+	return detach
+}
+
+func hasFlag(args []string, names ...string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		name, inline := flagName(arg)
+		return !inline && slices.Contains(names, name)
+	})
 }

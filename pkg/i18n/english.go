@@ -352,6 +352,7 @@ type TranslationSet struct {
 	PruneNotANumber        string
 	ConfirmPruneBackups    string
 	NoBackupsToPrune       string
+	ConfirmRestoreBackup   string
 	RestoreBackup          string
 	RestoreBackupMenuTitle string
 	RestoreWholeStack      string
@@ -388,6 +389,38 @@ type TranslationSet struct {
 	WarningServerWide    string
 	ConfirmDeleteWarning string
 	AcknowledgingStatus  string
+
+	DockTitle        string
+	FocusDock        string
+	Dock             string
+	ShowCommandDock  string
+	ShowDock         string
+	HideCommandDock  string
+	StopOrCloseRun   string
+	RerunCommand     string
+	CopyOutput       string
+	OutputOf         string
+	PreviousRun      string
+	NextRun          string
+	RunRunning       string
+	RunStopping      string
+	RunStopped       string
+	FollowStopped    string
+	RunExit          string
+	RunNotStarted    string
+	RunFailedOn      string
+	EarlierLines     string
+	StackBusy        string
+	TooManyRuns      string
+	ConfirmStopRun   string
+	ConfirmRerun     string
+	QuitWhileRunning string
+	QuitWait         string
+	QuitInterrupt    string
+	WaitingToQuit    string
+
+	SwitchCommand      string
+	DockSwitcherPrompt string
 }
 
 func englishSet() TranslationSet {
@@ -743,6 +776,7 @@ func englishSet() TranslationSet {
 		PruneNotANumber:        "%q isn't a number of backups to keep.",
 		ConfirmPruneBackups:    "Are you sure you want to delete %d of %s's backups, keeping the newest %d?",
 		NoBackupsToPrune:       "%s has %d backups, so keeping %d deletes none.",
+		ConfirmRestoreBackup:   "This overwrites %s with the backup taken at %s. Everything written since is lost. Continue?",
 		RestoreBackup:          "restore",
 		RestoreBackupMenuTitle: "Restore from %s",
 		RestoreWholeStack:      "every volume of %s",
@@ -779,5 +813,37 @@ func englishSet() TranslationSet {
 		WarningServerWide:    "the server's",
 		ConfirmDeleteWarning: "Are you sure you want to delete this warning? The daemon raises it again if its cause persists.",
 		AcknowledgingStatus:  "acknowledging",
+
+		DockTitle:        "Commands",
+		FocusDock:        "focus the command dock",
+		Dock:             "dock",
+		ShowCommandDock:  "show the command dock",
+		ShowDock:         "show dock",
+		HideCommandDock:  "hide the command dock",
+		StopOrCloseRun:   "stop the command, or close its tab",
+		RerunCommand:     "run the command again",
+		CopyOutput:       "copy the command's output",
+		OutputOf:         "output of %s",
+		PreviousRun:      "previous command",
+		NextRun:          "next command",
+		RunRunning:       "running %s",
+		RunStopping:      "stopping",
+		RunStopped:       "✗ stopped",
+		FollowStopped:    "✓ stopped",
+		RunExit:          "✗ exit %d",
+		RunNotStarted:    "✗ not started",
+		RunFailedOn:      "%s failed on %s",
+		EarlierLines:     "… %d earlier lines",
+		StackBusy:        "`%s` is still running on %s",
+		TooManyRuns:      "%d commands are already running: wait for one to end, or stop one with d in the dock (t)",
+		ConfirmStopRun:   "Stop %s? Operations already sent to the daemon carry on.",
+		ConfirmRerun:     "Run `%s` again? Stack %s, on %s.",
+		QuitWhileRunning: "Commands are still running",
+		QuitWait:         "wait for them to end, then quit",
+		QuitInterrupt:    "interrupt them and quit",
+		WaitingToQuit:    "waiting for the commands to end",
+
+		SwitchCommand:      "go to a command",
+		DockSwitcherPrompt: "go to",
 	}
 }

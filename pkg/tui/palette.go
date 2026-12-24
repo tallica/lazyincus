@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/fatih/color"
@@ -20,13 +21,7 @@ func (m *Model) openPaletteKey() {
 
 // openPalette: scoped to item, only view's actions on it.
 func (m *Model) openPalette(view, item string) {
-	// The palette takes the prompt over, from a list's filter or a search.
-	if m.filter.active {
-		m.clearFilter()
-	}
-
-	m.filter.active = true
-	m.filter.panel = menuView
+	m.takeFilterPrompt()
 
 	title, hint := m.tr.CommandPaletteTitle, m.tr.CommandPaletteHint
 	if item != "" {
@@ -36,6 +31,17 @@ func (m *Model) openPalette(view, item string) {
 	m.openMenu(menuOptions{title: title, subtitle: hint, items: m.paletteItems(view, item != ""), hideCancel: true})
 }
 
+// takeFilterPrompt is for a menu filtered as typed, from a list's filter or a search.
+func (m *Model) takeFilterPrompt() {
+	if m.filter.active {
+		m.clearFilter()
+	}
+
+	m.filter.active = true
+	m.filter.panel = menuView
+}
+
+// paletteOpen is true of T's menu too, which is typed into like the palette.
 func (m *Model) paletteOpen() bool {
 	mn := m.topMenu()
 
@@ -65,7 +71,7 @@ func (m *Model) paletteTab() tea.Cmd {
 
 // paletteItems: a row per action, then unless scoped per item.
 func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
-	scopes := map[string]string{"": m.tr.CommandPaletteGlobal, mainView: m.tr.MainTitle}
+	scopes := map[string]string{"": m.tr.CommandPaletteGlobal, mainView: m.tr.MainTitle, dockView: m.tr.DockTitle}
 	for _, p := range m.visiblePanels() {
 		scopes[p.name] = p.title()
 	}
@@ -83,13 +89,14 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 			return
 		}
 
-		if view == mainView {
+		if view == mainView || view == dockView {
 			view = sideView
 		}
 
 		target := ""
 		var stillSelected func() bool
-		if source, ok := sources[view]; ok && b.view != "" {
+		// The dock's own keys act on its tab, not on the list's selected row.
+		if source, ok := sources[view]; ok && b.view != "" && b.view != dockView {
 			var selected bool
 			if target, stillSelected, selected = source.selected(); !selected && !b.noSelection {
 				return
@@ -112,7 +119,12 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 		}
 		seen[key] = true
 
-		if b.mutates && m.isReadOnly(m.actionRemote(view)) {
+		// The dock's own keys act on its tab's remote, not the side list's.
+		acts := view
+		if b.view == dockView {
+			acts = dockView
+		}
+		if b.mutates && m.isReadOnly(m.actionRemote(acts)) {
 			target += " " + utils.ColoredString(m.tr.ReadOnly, color.FgYellow)
 		}
 
@@ -160,6 +172,25 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 		}
 	}
 
+	// An item's row goes to it on enter, and on tab lists view's actions there.
+	addItem := func(view, name, detail, filterText string, goTo func(*Model) bool) {
+		items = append(items, &menuItem{
+			labelColumns:      []string{"", scopes[view], utils.ColoredString(name, color.FgCyan), detail},
+			filterText:        filterText + " " + scopes[view],
+			hideUntilFiltered: true,
+			onPress: func(m *Model) tea.Cmd {
+				goTo(m)
+				return nil
+			},
+			onTab: func(m *Model) tea.Cmd {
+				if goTo(m) {
+					m.openPalette(view, name)
+				}
+				return nil
+			},
+		})
+	}
+
 	for _, p := range m.visiblePanels() {
 		source, ok := sources[p.name]
 		if !ok {
@@ -167,7 +198,7 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 		}
 
 		for _, entry := range source.items() {
-			goTo := func(m *Model) bool {
+			addItem(p.name, entry.name, entry.detail, entry.name, func(m *Model) bool {
 				if !entry.goTo() {
 					m.openError(fmt.Sprintf(m.tr.PaletteItemGone, entry.name))
 					return false
@@ -175,24 +206,14 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 
 				m.focusView(p.name)
 				return true
-			}
-
-			items = append(items, &menuItem{
-				labelColumns:      []string{"", scopes[p.name], utils.ColoredString(entry.name, color.FgCyan), entry.detail},
-				filterText:        entry.name + " " + scopes[p.name],
-				hideUntilFiltered: true,
-				onPress: func(m *Model) tea.Cmd {
-					goTo(m)
-					return nil
-				},
-				onTab: func(m *Model) tea.Cmd {
-					if goTo(m) {
-						m.openPalette(p.name, entry.name)
-					}
-					return nil
-				},
 			})
 		}
+	}
+
+	for i, tab := range m.dock.tabs {
+		name, id := m.stripLabel(i), tab.id
+		addItem(dockView, name, strings.Join(tab.args[1:], " "), tab.nameAndArgs(name),
+			func(m *Model) bool { return m.goToTab(id, name) })
 	}
 
 	return items

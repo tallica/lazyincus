@@ -94,3 +94,7 @@ func TestConfigDirPrecedence(t *testing.T) {
 		})
 	}
 }
+
+func TestDefaultCommandOutputIsDock(t *testing.T) {
+	assert.Equal(t, "dock", GetDefaultConfig().Gui.CommandOutput)
+}

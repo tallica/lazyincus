@@ -35,12 +35,16 @@ type options struct {
 	remotes map[string]*incustest.Server
 	// home is what the stacks' directories are shown relative to.
 	home string
+	// state is state.yml as lazyincus finds it, none by default.
+	state string
 }
 
 func newTestModel(tb testing.TB, opts options) *Model {
 	tb.Helper()
 
 	userConfig := config.GetDefaultConfig()
+	// Most tests read the terminal seam; dockConfig opts in to the dock.
+	userConfig.Gui.CommandOutput = "terminal"
 	if opts.configure != nil {
 		opts.configure(&userConfig)
 	}
@@ -50,6 +54,10 @@ func newTestModel(tb testing.TB, opts options) *Model {
 
 	instance := func(name, status string) api.InstanceFull {
 		return api.InstanceFull{Instance: api.Instance{Name: name, Project: "default", Status: status, Type: "container"}}
+	}
+
+	if opts.state != "" {
+		require.NoError(tb, os.WriteFile(appConfig.StateFilename(), []byte(opts.state), 0o600))
 	}
 
 	log := commands.NewDummyLog()

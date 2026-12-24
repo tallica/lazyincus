@@ -32,6 +32,19 @@ func TestWrapLine(t *testing.T) {
 	}
 }
 
+func TestExpandTabsStopsAtColumns(t *testing.T) {
+	for _, tc := range []struct{ line, want string }{
+		{"a\tb", "a   b"},
+		{"abcd\tb", "abcd    b"},
+		{"日\tb", "日  b"},
+		{"日本\tb", "日本    b"},
+		{"e\u0301\tb", "e\u0301   b"},
+		{"\x1b[31m日\x1b[0m\tb", "\x1b[31m日\x1b[0m  b"},
+	} {
+		assert.Equal(t, tc.want, expandTabs(tc.line), "%q", tc.line)
+	}
+}
+
 // border-rounded-100x30 in the goldens: 28 lines in 27 rows.
 func TestScrollbarThumb(t *testing.T) {
 	start, end := scrollbar(28, 27, 0)

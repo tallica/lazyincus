@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,33 +28,34 @@ func failedOperation(project, err string) commands.Event {
 }
 
 func TestComposeFailuresKeepTheWatchedProjectsFailures(t *testing.T) {
-	var failures failureWatch
+	var watches failureWatches
 
-	failures.note(failedOperation("dns", "before the watch"))
-	failures.watch("dns")
-	failures.note(failedOperation("other", "another project's"))
-	failures.note(failedOperation("dns", "Failed to listen on 0.0.0.0:53"))
-	failures.note(failedOperation("dns", "Failed to listen on 0.0.0.0:53"))
+	watches.note("local", failedOperation("dns", "before the watch"))
+	failures := watches.watch("local", "dns")
+	watches.note("local", failedOperation("other", "another project's"))
+	watches.note("local", failedOperation("dns", "Failed to listen on 0.0.0.0:53"))
+	watches.note("local", failedOperation("dns", "Failed to listen on 0.0.0.0:53"))
 
 	succeeded := failedOperation("dns", "")
 	succeeded.Status = api.Success
-	failures.note(succeeded)
+	watches.note("local", succeeded)
 
 	assert.Equal(t, []daemonFailure{{what: "Starting instance dns-server", err: "Failed to listen on 0.0.0.0:53"}}, failures.stop(0))
 
-	failures.note(failedOperation("dns", "after the watch"))
+	watches.note("local", failedOperation("dns", "after the watch"))
+	failures.note(failedOperation("dns", "after the watch, on its own stream"))
 	assert.Empty(t, failures.stop(0))
 }
 
 // A verb can fail several operations: stop waits out the last, not the first.
 func TestStopWaitsOutEveryFailureInABatch(t *testing.T) {
-	var failures failureWatch
-	failures.watch("dns")
+	var watches failureWatches
+	failures := watches.watch("local", "dns")
 
 	go func() {
-		failures.note(failedOperation("dns", "first"))
+		watches.note("local", failedOperation("dns", "first"))
 		time.Sleep(20 * time.Millisecond)
-		failures.note(failedOperation("dns", "second"))
+		watches.note("local", failedOperation("dns", "second"))
 	}()
 
 	kept := failures.stop(200 * time.Millisecond)
@@ -63,27 +65,27 @@ func TestStopWaitsOutEveryFailureInABatch(t *testing.T) {
 }
 
 func TestComposeFailuresIgnoreTokenOperations(t *testing.T) {
-	var failures failureWatch
-	failures.watch("dns")
+	var watches failureWatches
+	failures := watches.watch("local", "dns")
 
 	token := failedOperation("dns", "console refused")
 	token.Details.Operation.Class = "token"
-	failures.note(token)
+	watches.note("local", token)
 
 	assert.Empty(t, failures.stop(0))
 }
 
 // Something else failing over and over in the project can't hold the screen.
 func TestStopWaitsNoLongerThanItsLimit(t *testing.T) {
-	var failures failureWatch
-	failures.watch("dns")
+	var watches failureWatches
+	failures := watches.watch("local", "dns")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	go func() {
 		for i := 0; ctx.Err() == nil; i++ {
-			failures.note(failedOperation("dns", fmt.Sprintf("attempt %d", i)))
+			watches.note("local", failedOperation("dns", fmt.Sprintf("attempt %d", i)))
 			time.Sleep(20 * time.Millisecond)
 		}
 	}()
@@ -95,13 +97,48 @@ func TestStopWaitsNoLongerThanItsLimit(t *testing.T) {
 }
 
 func TestFailureWatchOnEveryProject(t *testing.T) {
-	var failures failureWatch
-	failures.watch("")
+	var watches failureWatches
+	failures := watches.watch("local", "")
 
-	failures.note(failedOperation("dns", "one"))
-	failures.note(failedOperation("shop", "other"))
+	watches.note("local", failedOperation("dns", "one"))
+	watches.note("local", failedOperation("shop", "other"))
 
 	assert.Len(t, failures.stop(0), 2)
+}
+
+// Two runs at once, each on its own project, keep only their own project's failures.
+func TestRunsOnTwoProjectsKeepTheirOwnFailures(t *testing.T) {
+	var watches failureWatches
+	dns, shop := watches.watch("local", "dns"), watches.watch("local", "shop")
+
+	watches.note("local", failedOperation("dns", "port 53 is taken"))
+	watches.note("local", failedOperation("shop", "out of disk"))
+
+	assert.Equal(t, []daemonFailure{{what: "Starting instance dns-server", err: "port 53 is taken"}}, dns.stop(0))
+	assert.Equal(t, []daemonFailure{{what: "Starting instance dns-server", err: "out of disk"}}, shop.stop(0))
+}
+
+// The same project on another remote is another daemon's: its failures aren't the run's.
+func TestTheSameProjectOnTwoRemotesDoesntCross(t *testing.T) {
+	var watches failureWatches
+	here, far := watches.watch("local", "dns"), watches.watch("far", "dns")
+
+	watches.note("local", failedOperation("dns", "here"))
+	watches.note("far", failedOperation("dns", "far"))
+
+	assert.Equal(t, []daemonFailure{{what: "Starting instance dns-server", err: "here"}}, here.stop(0))
+	assert.Equal(t, []daemonFailure{{what: "Starting instance dns-server", err: "far"}}, far.stop(0))
+}
+
+func TestStoppingOneWatchLeavesTheOtherListening(t *testing.T) {
+	var watches failureWatches
+	first, second := watches.watch("local", "dns"), watches.watch("local", "dns")
+
+	assert.Empty(t, first.stop(0))
+	watches.note("local", failedOperation("dns", "port 53 is taken"))
+
+	assert.Len(t, second.stop(0), 1)
+	assert.Empty(t, watches.watches)
 }
 
 func TestCLIVerb(t *testing.T) {
@@ -157,6 +194,22 @@ func TestAFailedStartIsHeardOnTheSessionsStream(t *testing.T) {
 	for name, late := range map[string]bool{"during": false, "after exit": true} {
 		t.Run(name, func(t *testing.T) { failedStart(t, failedStartCase{view: "stacks", late: late, sessionStream: true}) })
 	}
+}
+
+// heard is how many failures the running watches have kept between them.
+func heard(watches *failureWatches) int {
+	watches.mutex.Lock()
+	running := slices.Clone(watches.watches)
+	watches.mutex.Unlock()
+
+	count := 0
+	for _, watch := range running {
+		watch.mutex.Lock()
+		count += len(watch.kept)
+		watch.mutex.Unlock()
+	}
+
+	return count
 }
 
 type failedStartCase struct {
@@ -220,12 +273,7 @@ func failedStart(t *testing.T, c failedStartCase) {
 			time.AfterFunc(20*time.Millisecond, func() { daemon.Emit(failure) })
 		} else {
 			daemon.Emit(failure)
-			require.Eventually(t, func() bool {
-				m.failures.mutex.Lock()
-				defer m.failures.mutex.Unlock()
-
-				return len(m.failures.kept) == 1
-			}, 5*time.Second, 10*time.Millisecond)
+			require.Eventually(t, func() bool { return heard(m.failures) == 1 }, 5*time.Second, 10*time.Millisecond)
 		}
 
 		runErr := errors.New("exit status 1")

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -15,6 +16,10 @@ type composeTarget struct {
 	dir     string
 	project string
 	service string
+}
+
+func (t composeTarget) name() string {
+	return cmp.Or(t.service, t.project)
 }
 
 func stackTarget(stack *commands.ComposeStack) composeTarget {
@@ -58,7 +63,9 @@ func (m *Model) composeRun(target composeTarget, args ...string) tea.Cmd {
 
 // composeRunThen is composeRun with after run alongside the refresh it ends in.
 func (m *Model) composeRunThen(target composeTarget, args []string, after func() tea.Cmd) tea.Cmd {
-	return m.runWatched(m.composeCmd(target, args...), target.remote, target.project, func(failures []daemonFailure) tea.Cmd {
+	cmd := m.composeCmd(target, args...)
+
+	return m.runWatched(cmd, target.remote, target.project, m.composeSpec(target, args), func(failures []daemonFailure) tea.Cmd {
 		m.stackCache.forget(target.dir)
 		m.showFailures(failures, target.remote)
 

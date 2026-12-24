@@ -22,6 +22,8 @@ const (
 type filter struct {
 	active bool
 	search bool
+	// dock: the search is the dock's active tab's, not main's.
+	dock bool
 	// panel is the list being filtered, "" while searching.
 	panel string
 	input textinput.Model
@@ -98,8 +100,26 @@ func (m *Model) openSearch() {
 
 	m.filter.active = true
 	m.filter.search = true
-	m.main.autoscroll = false
+	m.filter.dock = m.currentView() == dockView
+	m.searched().autoscroll = false
 	m.focusView(filterView)
+}
+
+// searched is the pane the search is on.
+func (m *Model) searched() *pane {
+	if tab := m.activeTab(); m.filter.dock && tab != nil {
+		return &tab.pane
+	}
+
+	return &m.main
+}
+
+func (m *Model) searchView() string {
+	if m.filter.dock {
+		return dockView
+	}
+
+	return mainView
 }
 
 func (m *Model) editFilter(msg tea.Msg) tea.Cmd {
@@ -121,27 +141,34 @@ func (m *Model) onNeedle(needle string) {
 	}
 
 	if needle == "" {
-		m.main.clearSearch()
+		m.searched().clearSearch()
 		return
 	}
 
-	m.main.find(needle)
+	m.searched().find(needle)
 }
 
 // searchKey is n, N and esc for a view being searched, ahead
 // of any binding.
 func (m *Model) searchKey(key string) bool {
-	if m.currentView() != mainView || !m.main.searching() {
+	var searched *pane
+	switch view, tab := m.currentView(), m.activeTab(); {
+	case view == mainView:
+		searched = &m.main
+	case view == dockView && tab != nil:
+		searched = &tab.pane
+	}
+	if searched == nil || !searched.searching() {
 		return false
 	}
 
 	switch key {
 	case "n":
-		m.main.nextMatch(1)
+		searched.nextMatch(1)
 	case "N":
-		m.main.nextMatch(-1)
+		searched.nextMatch(-1)
 	case "esc":
-		m.main.clearSearch()
+		searched.clearSearch()
 		if m.filter.search {
 			m.clearFilter()
 		}
@@ -163,11 +190,11 @@ func (m *Model) escapeFilterPrompt() {
 		return
 	}
 
-	search := m.filter.search
+	search, view := m.filter.search, m.searchView()
 	m.clearFilter()
 
 	if search {
-		m.leaveSearchPrompt()
+		m.leaveSearchPrompt(view)
 		return
 	}
 
@@ -179,7 +206,7 @@ func (m *Model) commitFilter() tea.Cmd {
 		return m.pressMenu()
 	}
 
-	search := m.filter.search
+	search, view := m.filter.search, m.searchView()
 	if m.filter.input.Value() == "" {
 		m.clearFilter()
 	}
@@ -190,7 +217,7 @@ func (m *Model) commitFilter() tea.Cmd {
 	}
 
 	if search {
-		m.leaveSearchPrompt()
+		m.leaveSearchPrompt(view)
 		return nil
 	}
 
@@ -199,20 +226,21 @@ func (m *Model) commitFilter() tea.Cmd {
 	return nil
 }
 
-// leaveSearchPrompt: back to main, the prompt off the stack,
-// or main's esc would return to it.
-func (m *Model) leaveSearchPrompt() {
-	m.focusView(mainView)
+// leaveSearchPrompt: back to the view searched, the prompt off the stack,
+// or its esc would return to it.
+func (m *Model) leaveSearchPrompt(view string) {
+	m.focusView(view)
 	m.focus = slices.DeleteFunc(m.focus, func(view string) bool { return view == filterView })
 }
 
 func (m *Model) clearFilter() {
 	if m.filter.search {
-		m.main.clearSearch()
+		m.searched().clearSearch()
 	}
 
 	m.filter.active = false
 	m.filter.search = false
+	m.filter.dock = false
 	m.daemon.filtering = false
 	m.filter.input.Reset()
 	m.filter.ox = 0
@@ -262,13 +290,17 @@ func (m *Model) filterFollowsFocus() {
 		}
 	case m.filter.panel != "" && !slices.Contains(m.focus, m.filter.panel):
 		m.clearFilter()
-	case m.filter.search && !slices.Contains(m.focus, mainView):
+	case m.filter.search && !slices.Contains(m.focus, m.searchView()):
 		m.clearFilter()
 	}
 }
 
 func (m *Model) filterPrompt() string {
 	if m.paletteOpen() {
+		if mn := m.topMenu(); mn != nil && mn.prompt != "" {
+			return mn.prompt + ": "
+		}
+
 		return m.tr.CommandPalettePrompt + ": "
 	}
 
@@ -276,11 +308,11 @@ func (m *Model) filterPrompt() string {
 		return m.tr.FilterPrompt + ": "
 	}
 
-	if !m.main.searching() {
+	if !m.searched().searching() {
 		return m.tr.SearchPrompt + ": "
 	}
 
-	index, total := m.main.matchStatus()
+	index, total := m.searched().matchStatus()
 	if total == 0 {
 		return fmt.Sprintf("%s (%s): ", m.tr.SearchPrompt, m.tr.NoMatches)
 	}

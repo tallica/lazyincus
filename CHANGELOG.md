@@ -7,13 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
+- `t` in the dock hides it, remembered across restarts; `t` again or a failed command brings it back.
+- `T` lists the dock's commands with their status: type to filter, `enter` to go to one; `ctrl+p` finds them too.
+- `r` on a finished dock tab runs its command again in the same tab, asking first.
+- `y` in the dock copies the tab's whole output, uncut and without colours.
+- The dock shows incus-compose's live progress, redrawn in place and in colour, with a version newer than 1.4.2.
+
 ### Changed
+- Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.
+- `M` follows logs in a dock tab, stopped with `d`.
+- Typed `;` lines run in the dock when lazyincus knows the verb needs no terminal.
+- Restoring a backup asks first in lazyincus, since there's no terminal for incus-compose's own prompt.
 - On Incus 6.0, which can't run OCI images, Stacks and Services are hidden and the footer says `no OCI, no stacks`.
 - Built against the Incus 7.7 client (v7.7.0).
 
 ### Fixed
+- A stack whose compose file makes incus-compose log a warning, such as an unset variable, can be added and read.
 - A network's Leases tab keeps each host on one line: IPv6 moves to the last column, cut at the panel's edge rather than wrapped.
 - A new instance from a snapshot no longer puts the project between the instance and the snapshot in its prompt's title.
+- Tab-separated columns in the main panel line up after wide characters, such as CJK or emoji.
 
 ### Security
 - Built with Go 1.27.5, fixing GO-2026-7037, -7038, -7049, -7051 and -7052: excessive CPU and memory use in `net/http` and `encoding/json`, and an HTTPS proxy's connection reused for another host.

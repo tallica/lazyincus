@@ -126,3 +126,27 @@ func TestReplacingAStack(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"web01:/srv/web", "pve01:/srv/db", "pve01:/srv/cache"}, state.Stacks)
 }
+
+func TestDockHiddenRoundTrip(t *testing.T) {
+	appConfig := &AppConfig{ConfigDir: t.TempDir()}
+	assert.False(t, appConfig.DockHidden())
+	require.NoError(t, appConfig.AddStack("/srv/web"))
+
+	require.NoError(t, appConfig.SetDockHidden(true))
+	assert.True(t, appConfig.DockHidden())
+
+	require.NoError(t, appConfig.SetDockHidden(false))
+	assert.False(t, appConfig.DockHidden())
+
+	state, err := appConfig.LoadAppState()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/srv/web"}, state.Stacks)
+}
+
+func TestAnUnreadableStateShowsTheDock(t *testing.T) {
+	appConfig := &AppConfig{ConfigDir: t.TempDir()}
+	require.NoError(t, os.WriteFile(appConfig.StateFilename(), []byte("dockHidden: true\nstacks: [unclosed\n"), 0o600))
+
+	assert.False(t, appConfig.DockHidden())
+	require.Error(t, appConfig.SetDockHidden(true))
+}

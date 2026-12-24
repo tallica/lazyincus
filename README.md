@@ -193,7 +193,7 @@ and never does while it's down.
 | `m` | Jump to Logs tab |
 | `M` | Stacks and Services panels: follow the stack's or service's logs, every instance's interleaved (`incus-compose logs --follow`) |
 | `n` | New snapshot of the selected instance, from either panel, or of the selected custom volume — name it, `tab` to the expiry/stateful fields, `enter` or `ctrl+s` to create; on the Backups tab, back up the stack, stopping it for the backup or `--live` |
-| `r` | Restart an instance, or restore a snapshot; on the Services panel, restart the service; on the Backups tab, restore the stack's volumes, or one service's, from the backup (incus-compose asks first) |
+| `r` | Restart an instance, or restore a snapshot; on the Services panel, restart the service; on the Backups tab, restore the stack's volumes, or one service's, from the backup (asks first) |
 | `v` | Backups tab: verify the backup's restore points are all there |
 | `B` | Stacks and Services panels: go to the stack's Backups tab, switching to the stack's remote first if it's elsewhere, as `space` does |
 | `a` | Attach to the instance's console (`incus console`); on the Stacks panel, add a stack |
@@ -215,8 +215,10 @@ and never does while it's down.
 | `/` | Filter; in the main panel, search it: `n` / `N` step through the matches, `esc` clears them |
 | `:` | Run an `incus` command you type, on the focused side panel's remote and starting from its selected row's `--project`; split on spaces outside quotes, never through a shell; `tab` completes, `↑` / `↓` recall earlier lines, and a failure on the daemon pops up its error ([demo](https://asciinema.org/a/1268864)) |
 | `;` | Stacks and Services panels: run an `incus-compose` command you type in the stack's directory, on its remote; on a service, its name waits after the cursor; `tab` completes, `↑` / `↓` recall earlier lines |
+| `t` | Focus the [command dock](docs/Panels.md#the-command-dock), while it has a tab: `[`/`]` switch tabs, `d` stops a run or closes a finished tab, `r` runs a finished one again, `y` copies its output; `t` in the dock hides it, `t` again brings it back |
+| `T` | List the dock's commands with their status, while it has a tab: type to filter, `enter` goes to one |
 | `x` / `?` | Keybinding menu |
-| `ctrl+p` | Command palette: every panel's actions, filtered as you type, each with the item it acts on; one on another panel focuses it first. Typing also lists every item the panels list: `enter` goes to it, `tab` lists its actions ([demo](https://asciinema.org/a/1268020)) |
+| `ctrl+p` | Command palette: every panel's actions, filtered as you type, each with the item it acts on; one on another panel focuses it first. Typing also lists every item the panels list, and the dock's commands: `enter` goes to it, `tab` lists its actions ([demo](https://asciinema.org/a/1268020)) |
 | `q`, `ctrl+c` | Quit |
 
 With no key of their own, in the command palette and the keybinding menu:
@@ -334,9 +336,10 @@ What the keys run on a service's own row, each of them `incus-compose
   `enter` confirms, moves each newer tag's `image:` in the compose file to
   it, and recreates them on a pull (`up --recreate --pull always
   --no-deps`)
-- `M` — `logs --follow`, every replica's interleaved, until `ctrl+c`. It
-  starts empty: a container's console log is handed out once, and the Logs
-  tabs have read what's there, so it shows what's written from then on
+- `M` — `logs --follow`, every replica's interleaved, until `ctrl+c`
+  (or `d` in its dock tab). It starts empty: a container's console log is
+  handed out once, and the Logs tabs have read what's there, so it shows
+  what's written from then on
 
 - `m`, `n`, `E` and `y` act on the service's instance rather than on
   compose: the selected replica's, or the only one there is, and they ask
@@ -344,9 +347,11 @@ What the keys run on a service's own row, each of them `incus-compose
   OCI image, which has no console to attach to
 
 A verb that fails on the daemon — a start whose published port is taken,
-say — leaves incus-compose's account on the terminal, and once you're back
-an Error popup gives the daemon's reason. `M` gets none: anything failing
-while it follows is someone else's.
+say — leaves incus-compose's account, and the daemon's reason, in its
+dock tab, or in the Error popup when the dock isn't drawn. With
+`gui.commandOutput: terminal` the account stays on the terminal, and once
+you're back an Error popup gives the daemon's reason. `M` gets none:
+anything failing while it follows is someone else's.
 
 On a **replica's** row, the keys that can mean one instance do: `S`, `s`,
 `r` and `p` start, stop, restart and freeze that replica, `d` deletes it —
@@ -374,8 +379,8 @@ The **Backups** tab ([demo](https://asciinema.org/a/1268031)), beside Snapshots,
 asking whether to stop the stack for it — incus-compose's default, which
 it starts again after — or take it `--live`. `r` restores every volume, or
 one service's, `d` deletes a backup, `D` keeps only the newest N, and `v`
-checks its restore points are all there. A restore asks for itself and
-refuses while the services are running, so stop the stack first. See
+checks its restore points are all there. A restore asks before it overwrites
+and refuses while the services are running, so stop the stack first. See
 [docs/Panels.md](docs/Panels.md#backups).
 
 A gotcha that isn't ours. On a stack with a bind mount, incus-compose
@@ -390,9 +395,10 @@ still resolved against the directory here, so that path has to exist there
 too.
 
 A `U` whose recreated instance then can't start — a published port already
-taken, say — leaves it stopped, and the Error popup once you're back from
-the terminal is the daemon's reason. One that fails creating the instance,
-after the old one is deleted, leaves the service with none.
+taken, say — leaves it stopped, and the daemon's reason is in its dock
+tab, or in the Error popup when the dock isn't drawn or you're back from
+the terminal. One that fails creating the instance, after the old one is
+deleted, leaves the service with none.
 
 ## Image updates
 

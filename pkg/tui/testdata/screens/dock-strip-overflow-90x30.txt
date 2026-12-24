@@ -1,0 +1,30 @@
+╭─[1]─Instances──────────────╮╭─Info - Logs - Config - Env - Top─────────────────────────╮
+│a-name-long-enough-to-be-cu…││Remote:       fake                                        ▐
+│web                        …││Project:      default                                     ▐
+│db                         …││Name:         a-name-long-enough-to-be-cut-off            ▐
+│                            ││Status:       running                                     ▐
+│                            ││Type:         container                                   ▐
+│                            ││Image:        Alpine 3.22 amd64                           ▐
+│                            ││Architecture: x86_64                                      ▐
+│                            ││IPv4:         192.0.2.144                                 ▐
+╰────────────────────────────╯│Snapshots:    0                                           ▐
+╭─[2]─Snapshots (a-name-long─╮│                                                          ▐
+│                            ││                                                          ▐
+│                            ││CPU:          N/A                                         │
+│                            ││Memory:       N/A                                         │
+│                            ││Processes:    12                                          │
+│                            ││                                                          │
+│                            ││Disk:                                                     │
+│                            ││  (no disk usage reported)                                │
+│                            ││                                                          │
+╰────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─[3]─Img - Vol - Net - Prof─╮╭─build web - up monitoring - up accounting─ ✗ exit 1 ─────╮
+│Alpine 3.22 amd64 2 0123456…││+ incus-compose build web                                 │
+│Debian 13 amd64   0 fedcba9…││STEP 1/3: FROM alpine                                     │
+│                            ││Error: no such file: app.conf                             │
+│                            ││                                                          │
+│                            ││                                                          │
+│                            ││                                                          │
+│                            ││                                                          │
+╰────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+PgUp/PgDn: scroll, q: quit, t: dock, x: menu, ← → ↑ Incus v7.4 (fake/all projects) ●  test
