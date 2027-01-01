@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typed `;` lines run in the dock when lazyincus knows the verb needs no terminal.
 - Restoring a backup asks first in lazyincus, since there's no terminal for incus-compose's own prompt.
 - On Incus 6.0, which can't run OCI images, Stacks and Services are hidden and the footer says `no OCI, no stacks`.
-- Built against the Incus 7.7 client (v7.7.0).
+- Built against the Incus 7.8 client (v7.8.0).
 
 ### Fixed
 - A stack whose compose file makes incus-compose log a warning, such as an unset variable, can be added and read.
