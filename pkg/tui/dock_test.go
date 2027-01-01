@@ -865,7 +865,8 @@ func TestRRunsAFinishedTabAgainInItsPlace(t *testing.T) {
 	untilDock(t, m, finished(old))
 
 	press(m, "r")
-	assert.Contains(t, popupText(m), "Run `incus-compose up --detach` again? Stack default, on "+m.incus.RemoteName())
+	require.Len(t, m.popups, 1)
+	assert.Contains(t, ansi.Strip(m.popups[0].message), "Run `incus-compose up --detach` again? Stack default, on "+m.incus.RemoteName())
 	require.Len(t, *procs, 1)
 
 	press(m, "y")
@@ -993,7 +994,8 @@ func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 			press(m, "t")
 		}
 		press(m, "r")
-		require.Contains(t, popupText(m), "Stack default, on "+home)
+		require.Len(t, m.popups, 1)
+		require.Contains(t, ansi.Strip(m.popups[0].message), "Stack default, on "+home)
 		press(m, "y")
 		require.Len(t, *procs, before+1)
 		require.Len(t, m.dock.tabs, 1)
