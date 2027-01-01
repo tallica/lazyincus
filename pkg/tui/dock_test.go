@@ -1010,12 +1010,12 @@ func TestRStaysOnTheTabsRemoteAfterASwitch(t *testing.T) {
 
 	cmd := rerun()
 	assert.Equal(t, (*procs)[0].cmd.Dir, cmd.Dir)
-	assert.Equal(t, home, lastEnv(cmd, "INCUS_REMOTE"))
+	assert.Equal(t, home, envRemote(cmd))
 	assert.Equal(t, home, m.activeTab().remote)
 	assert.Equal(t, "up default@"+home, m.activeTab().title, "the tab says it's elsewhere now")
 
 	run(m, m.switchToRemote(home))
-	assert.Equal(t, home, lastEnv(rerun(), "INCUS_REMOTE"))
+	assert.Equal(t, home, envRemote(rerun()))
 	assert.Equal(t, "up default", m.activeTab().title)
 }
 
@@ -1039,11 +1039,11 @@ func TestARefusedRerunNamesTheStacksRemoteAsSeenNow(t *testing.T) {
 	assert.Contains(t, popupText(m), "`up` is still running on default on "+home)
 }
 
-// lastEnv is name's value for the child: exec.Cmd keeps the last of a duplicate.
-func lastEnv(cmd *exec.Cmd, name string) string {
+// envRemote is the child's INCUS_REMOTE: exec.Cmd keeps the last of a duplicate.
+func envRemote(cmd *exec.Cmd) string {
 	value := ""
 	for _, entry := range cmd.Env {
-		if v, ok := strings.CutPrefix(entry, name+"="); ok {
+		if v, ok := strings.CutPrefix(entry, "INCUS_REMOTE="); ok {
 			value = v
 		}
 	}

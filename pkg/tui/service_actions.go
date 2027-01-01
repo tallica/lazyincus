@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,8 +10,9 @@ import (
 	"github.com/tallica/lazyincus/pkg/commands"
 )
 
-func serviceTarget(service *commands.ComposeService) composeTarget {
-	return composeTarget{remote: service.Remote, dir: service.Dir, project: service.Project, service: service.Name}
+// serviceTarget names the remote as stackTarget does.
+func (m *Model) serviceTarget(service *commands.ComposeService) composeTarget {
+	return composeTarget{remote: cmp.Or(service.Remote, m.incus.RemoteName()), dir: service.Dir, project: service.Project, service: service.Name}
 }
 
 // onService: the service whatever row is selected, for the verbs only a service has.
@@ -26,7 +28,7 @@ func onService(action func(*Model, *commands.ComposeService) tea.Cmd) func(*Mode
 }
 
 func onServiceTarget(action func(*Model, composeTarget) tea.Cmd) func(*Model) tea.Cmd {
-	return onService(func(m *Model, service *commands.ComposeService) tea.Cmd { return action(m, serviceTarget(service)) })
+	return onService(func(m *Model, service *commands.ComposeService) tea.Cmd { return action(m, m.serviceTarget(service)) })
 }
 
 // onServiceRow: only a replica's row takes the instance side, a lone instance's service row is still the compose scope.
@@ -84,7 +86,7 @@ func (m *Model) composeServices() []*commands.ComposeService {
 
 // serviceStart is `S`; incus-compose leaves a service's stopped dependencies alone unless asked, so a menu asks.
 func serviceStart(m *Model, service *commands.ComposeService) tea.Cmd {
-	target := serviceTarget(service)
+	target := m.serviceTarget(service)
 
 	stopped := service.StoppedDependencies(m.composeServices())
 	if len(stopped) == 0 {
@@ -112,7 +114,7 @@ func servicePause(m *Model, service *commands.ComposeService) tea.Cmd {
 		return nil
 	}
 
-	return m.composeRun(serviceTarget(service), composePauseVerb(service.Status()))
+	return m.composeRun(m.serviceTarget(service), composePauseVerb(service.Status()))
 }
 
 // withServiceInstance runs an instance action on the row's instance, asking which first on a service's own row with replicas.
@@ -154,19 +156,19 @@ func (m *Model) serviceBindings() []*binding {
 	bindings := []*binding{
 		service("S", m.tr.Start, true, onServiceRow((*Model).instanceStart, serviceStart)),
 		service("s", m.tr.Stop, true, onServiceRow((*Model).instanceStop, func(m *Model, s *commands.ComposeService) tea.Cmd {
-			return m.composeConfirm(m.tr.ConfirmComposeStop, serviceTarget(s), "stop")
+			return m.composeConfirm(m.tr.ConfirmComposeStop, m.serviceTarget(s), "stop")
 		})),
 		service("r", m.tr.Restart, true, onServiceRow((*Model).instanceRestart, func(m *Model, s *commands.ComposeService) tea.Cmd {
-			return m.composeRun(serviceTarget(s), "restart")
+			return m.composeRun(m.serviceTarget(s), "restart")
 		})),
 		service("p", m.tr.Pause, true, onServiceRow((*Model).instancePauseResume, servicePause)),
 		service("d", m.composeRowDescription(m.tr.ComposeDown, m.tr.Remove), true,
 			onServiceRow((*Model).instanceDelete, func(m *Model, s *commands.ComposeService) tea.Cmd {
-				return composeDownMenu(m, serviceTarget(s))
+				return composeDownMenu(m, m.serviceTarget(s))
 			})),
 		service("f", m.composeRowDescription(m.tr.ComposeKill, m.tr.ForceStop), true,
 			onServiceRow((*Model).instanceForceStop, func(m *Model, s *commands.ComposeService) tea.Cmd {
-				return m.composeConfirm(m.tr.ConfirmComposeKill, serviceTarget(s), "kill")
+				return m.composeConfirm(m.tr.ConfirmComposeKill, m.serviceTarget(s), "kill")
 			})),
 		service("n", m.tr.NewSnapshot, true, instance(title(m.tr.NewSnapshot), (*Model).snapshotCreatePrompt)),
 		service("m", m.tr.ViewLogs, false, do((*Model).viewServiceLogs)),

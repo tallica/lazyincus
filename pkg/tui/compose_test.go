@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tallica/lazyincus/pkg/commands"
+	"github.com/tallica/lazyincus/pkg/commands/incustest"
 )
 
 // finishing stands in for the terminal: it records cmd and has it succeed at once.
@@ -63,6 +64,26 @@ func TestComposeCmdNarrowsToTheServiceOnItsRemote(t *testing.T) {
 
 	cmd = m.composeCmd(composeTarget{dir: "/srv/shop", service: "web"}, "restart")
 	assert.Equal(t, []string{"restart", "web"}, cmd.Args[len(cmd.Args)-2:])
+}
+
+// A switch still connecting when the key was pressed lands under the open popup.
+func TestAConfirmedVerbStaysOnTheRemoteItWasAskedOn(t *testing.T) {
+	for name, view := range map[string]string{"stack": "1", "service": "2"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("INCUS_REMOTE", "fake")
+
+			m, ran, _ := composeModel(t, options{remotes: map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{})}})
+
+			press(m, view, "d", "enter")
+			require.Contains(t, m.popups[0].message, "bring down", "the confirmation is open")
+			run(m, m.switchToRemote("pve01"))
+			require.Equal(t, "pve01", m.incus.RemoteName())
+			press(m, "enter")
+
+			require.Len(t, *ran, 1)
+			assert.Equal(t, "fake", envRemote((*ran)[0]))
+		})
+	}
 }
 
 func TestAStackVerbRunsAndReadsTheStackAgain(t *testing.T) {
