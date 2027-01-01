@@ -3,6 +3,7 @@ package tui
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"sync"
@@ -48,7 +49,10 @@ func runLive(t *testing.T, run *harness.Run) *live {
 	t.Cleanup(func() {
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil && !errors.Is(err, context.Canceled) {
+				t.Errorf("the program failed: %v", err)
+			}
 		case <-time.After(10 * time.Second):
 			t.Error("the program didn't stop")
 		}
