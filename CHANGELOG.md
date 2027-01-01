@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The Stacks panel lists only the active remote's stacks: no remote column, no `<remote>:` before the directory in `a` and `e`, no `space` to switch.
+- `u` also rebuilds the images the compose file builds (`up --detach --build`), with incus-compose 1.6 or newer; that needs buildah, podman or docker.
 - Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.
 - `M` follows logs in a dock tab, stopped with `d`.
 - Typed `;` lines run in the dock when lazyincus knows the verb needs no terminal.

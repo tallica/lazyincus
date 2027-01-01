@@ -93,6 +93,22 @@ func TestParseComposeConfigInvalidJSON(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestComposeVersionsThatBuildFirst(t *testing.T) {
+	for version, want := range map[string]bool{
+		"v1.4.1": false, "v1.5.3": false, "v1.5.4-0.20261231113311-750c13cfed6e": false,
+		"v1.6.0-beta.1": true, "v1.6.0-dev.0": true, "v1.6.0": true, "v1.10.0": true, "v2.0.0-beta.1": true,
+	} {
+		parsed, err := parseComposeVersion("incus-compose version " + version + "\n")
+		assert.NoError(t, err, version)
+		assert.Equal(t, want, parsed.GTE(composeBuildsFirst), version)
+	}
+
+	for _, output := range []string{"", "incus-compose version dev\n", "incus-compose version v1.6\n"} {
+		_, err := parseComposeVersion(output)
+		assert.Error(t, err, output)
+	}
+}
+
 // `config --hash` prints a `<service> <hash>` line each; anything else is
 // skipped rather than taken for a hash.
 func TestParseComposeHashes(t *testing.T) {

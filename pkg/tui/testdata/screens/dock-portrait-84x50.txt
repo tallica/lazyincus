@@ -38,7 +38,7 @@
 │  eth0:                                                                           │
 ╰──────────────────────────────────────────────────────────────────────────────────╯
 ╭─up shop───────────────────────────────────────────────────────────── ✓ 0:41 ─────╮
-│+ incus-compose up --detach                                                       │
+│+ incus-compose up --detach --build                                               │
 │create network shop_default: done                                                 │
 │create instance shop-web-1: done                                                  │
 │start instance shop-web-1: done                                                   │

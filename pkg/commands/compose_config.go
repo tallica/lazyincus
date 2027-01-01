@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/blang/semver/v4"
 	"github.com/goccy/go-yaml"
 )
 
@@ -34,6 +35,35 @@ func WithRemote(cmd *exec.Cmd, remote string) *exec.Cmd {
 	}
 
 	return cmd
+}
+
+// composeBuildsFirst is 1.6 with its pre-releases: -0 sorts before any of them.
+var composeBuildsFirst = semver.MustParse("1.6.0-0")
+
+// ComposeBuildsBeforeRecreating is whether `up --build` builds first and recreates only
+// what changed: before 1.6 it deletes every built service, then builds.
+func (c *IncusCommand) ComposeBuildsBeforeRecreating() bool {
+	// Not --short or --format: 1.6 added both.
+	output, err := composeStdout(c.OSCommand.NewCmd("incus-compose", "version"))
+	if err != nil {
+		c.Log.Debug().Err(err).Msg("no incus-compose version")
+		return false
+	}
+
+	version, err := parseComposeVersion(string(output))
+	if err != nil {
+		c.Log.Debug().Err(err).Msg("unreadable incus-compose version")
+		return false
+	}
+
+	return version.GTE(composeBuildsFirst)
+}
+
+// parseComposeVersion reads `incus-compose version v1.6.0`.
+func parseComposeVersion(output string) (semver.Version, error) {
+	version := strings.TrimPrefix(strings.TrimSpace(output), "incus-compose version ")
+
+	return semver.Parse(strings.TrimPrefix(version, "v"))
 }
 
 // composeConfig runs `incus-compose config --format json` for the stack in

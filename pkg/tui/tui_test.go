@@ -23,6 +23,8 @@ import (
 type options struct {
 	readOnly bool
 	compose  bool
+	// oldCompose is an incus-compose whose `up --build` deletes before it builds.
+	oldCompose bool
 	// fixture is the screen tests' daemon in place of the small one.
 	fixture   bool
 	configure func(*config.UserConfig)
@@ -78,6 +80,7 @@ func newTestModel(tb testing.TB, opts options) *Model {
 	m := headless(NewModel(incus, osCommand, tr, appConfig))
 	// Whatever this machine has installed, the panels are the test's.
 	m.composeAvailable = opts.compose
+	m.readComposeUpBuilds = func() bool { return !opts.oldCompose }
 	if opts.home != "" {
 		m.home = opts.home
 	}
