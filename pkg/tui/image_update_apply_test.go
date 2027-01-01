@@ -85,6 +85,24 @@ func TestUpdateImagesRecreatesTheTicked(t *testing.T) {
 	assert.Equal(t, 2, *checks, "checked again after the update")
 }
 
+func TestUpdateImagesStaysOnTheRemoteItWasAskedOn(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	m, ran, _ := updatesModel(t, map[string]commands.UpstreamState{"web": commands.UpstreamNewer})
+	withRemotes(m, incustest.New(incustest.Server{}), map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{})})
+
+	press(m, "G")
+	require.NotNil(t, m.topMenu())
+	run(m, m.switchToRemote("pve01"))
+	press(m, "enter")
+	require.Len(t, m.popups, 1)
+	assert.Contains(t, ansi.Strip(m.popups[0].message), "on fake")
+
+	press(m, "y")
+	require.Len(t, *ran, 1)
+	assert.Equal(t, "fake", envRemote((*ran)[0]))
+}
+
 // A check made already isn't made again; one that said nothing of this
 // stack's images is.
 func TestUpdateImagesChecksAStackNotYetChecked(t *testing.T) {

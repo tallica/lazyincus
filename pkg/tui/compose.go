@@ -22,8 +22,10 @@ func (t composeTarget) name() string {
 	return cmp.Or(t.service, t.project)
 }
 
-func stackTarget(stack *commands.ComposeStack) composeTarget {
-	return composeTarget{remote: stack.Remote, dir: stack.Dir, project: stack.Name}
+// stackTarget names the remote even for a stack that follows the session: a
+// switch can land before the verb is confirmed.
+func (m *Model) stackTarget(stack *commands.ComposeStack) composeTarget {
+	return composeTarget{remote: m.stackRemote(stack), dir: stack.Dir, project: stack.Name}
 }
 
 // onStack is onStackRow with the checks on the stack: a broken one says why.
@@ -45,7 +47,7 @@ func onStack(action func(*Model, *commands.ComposeStack) tea.Cmd) func(*Model) t
 
 // onStackTarget is onStack for a verb that needs only the target.
 func onStackTarget(action func(*Model, composeTarget) tea.Cmd) func(*Model) tea.Cmd {
-	return onStack(func(m *Model, stack *commands.ComposeStack) tea.Cmd { return action(m, stackTarget(stack)) })
+	return onStack(func(m *Model, stack *commands.ComposeStack) tea.Cmd { return action(m, m.stackTarget(stack)) })
 }
 
 // composeCmd is composeRun's command: the arguments, then the service, the remote by name alone.
@@ -188,7 +190,7 @@ func (m *Model) stackPause(stack *commands.ComposeStack) tea.Cmd {
 	case stack.Status() == commands.ServiceNone:
 		m.openError(m.tr.StackNotRunning)
 	default:
-		return m.composeRun(stackTarget(stack), composePauseVerb(stack.ServiceStatuses()...))
+		return m.composeRun(m.stackTarget(stack), composePauseVerb(stack.ServiceStatuses()...))
 	}
 
 	return nil

@@ -28,7 +28,7 @@ func (m *Model) selectedStackTarget() (composeTarget, bool) {
 		return composeTarget{}, false
 	}
 
-	return stackTarget(stack), true
+	return m.stackTarget(stack), true
 }
 
 // backupRun is composeRun for a backup verb, which changes the volumes too.

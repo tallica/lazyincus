@@ -60,6 +60,7 @@ func buildChangeStr(status commands.UpstreamStatus) string {
 // updateImages is `G`, checking first when none of the stack's images
 // has been: its remote may have still been connecting at the last check.
 func updateImages(m *Model, stack *commands.ComposeStack) tea.Cmd {
+	target := m.stackTarget(stack)
 	checked := slices.ContainsFunc(m.stackServiceList(stack), func(service *commands.ComposeService) bool {
 		return slices.ContainsFunc(presentation.BaseImages(service.SortedInstances()), func(fingerprint string) bool {
 			_, ok := m.upstreams[fingerprint]
@@ -68,16 +69,16 @@ func updateImages(m *Model, stack *commands.ComposeStack) tea.Cmd {
 	})
 
 	if checked || beaconCovers(m.stackServiceList(stack)) {
-		return m.updateImagesMenu(stack)
+		return m.updateImagesMenu(stack, target)
 	}
 
 	return m.waitingRefreshThen(m.tr.CheckingImagesStatus, func() tea.Cmd {
-		// Not over a popup opened while the registries were asked.
-		if len(m.popups) > 0 {
+		// Not over a popup opened, or on a remote switched to, while the registries were asked.
+		if len(m.popups) > 0 || m.stackRemote(stack) != target.remote {
 			return nil
 		}
 
-		return m.updateImagesMenu(stack)
+		return m.updateImagesMenu(stack, target)
 	}, m.imageUpdatesFetch(false))
 }
 
@@ -114,7 +115,7 @@ func (m *Model) stackServiceList(stack *commands.ComposeStack) []*commands.Compo
 	return services
 }
 
-func (m *Model) updateImagesMenu(stack *commands.ComposeStack) tea.Cmd {
+func (m *Model) updateImagesMenu(stack *commands.ComposeStack, target composeTarget) tea.Cmd {
 	found := servicesWithUpdates(m.stackServiceList(stack), m.upstreams)
 	if len(found) == 0 {
 		return m.withTransientStatus(fmt.Sprintf(m.tr.NoNewerImages, stack.Name), 3*time.Second)
@@ -166,10 +167,10 @@ func (m *Model) updateImagesMenu(stack *commands.ComposeStack) tea.Cmd {
 
 			recheck := !beaconCovers(m.stackServiceList(stack))
 			if len(bumps) > 0 {
-				return m.confirmTagBumps(stackTarget(stack), bumps, names, recheck)
+				return m.confirmTagBumps(target, bumps, names, recheck)
 			}
 
-			return m.composeUpdateImages(stackTarget(stack), names, recheck)
+			return m.composeUpdateImages(target, names, recheck)
 		},
 	})
 
