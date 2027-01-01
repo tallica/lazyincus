@@ -1,12 +1,17 @@
 package tui
 
 import (
+	"cmp"
 	"errors"
-	"reflect"
+	"fmt"
+	"slices"
 	"sync"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/tallica/lazyincus/pkg/commands"
+	"github.com/tallica/lazyincus/pkg/presentation"
+	"github.com/tallica/lazyincus/pkg/utils"
 )
 
 // remoteRetryInterval is how long a remote that failed to connect is left
@@ -14,40 +19,28 @@ import (
 const remoteRetryInterval = 30 * time.Second
 
 // errConnecting is a remote whose connection is still being made, off to
-// one side, so that nothing polling waits out connectTimeout for it.
+// one side, so that nothing waits out connectTimeout for it.
 var errConnecting = errors.New("connecting")
 
-// remoteCommands is a command for each remote a stack is pinned to, other
-// than the session's own, connected in the background the first time it's
-// asked for.
+// remoteCommands caches connections to remotes other than the session's
+// initial one so switching back and forth doesn't redial.
 type remoteCommands struct {
 	mutex      sync.Mutex
 	commands   map[string]*commands.IncusCommand
 	failures   map[string]remoteFailure
 	connecting map[string]bool
 
-	// connect, known and names are the CLI config's; tests stand in a
-	// second daemon here. connected is told when a connection made in the
-	// background lands or fails.
-	connect   func(name string) (*commands.IncusCommand, error)
-	known     func(name string) bool
-	names     func() []string
-	connected func()
-
-	// statuses are each remote's compose statuses as last read, read
-	// again off to one side so the stacks never wait on another server.
-	statuses        map[string]remoteStatuses
-	readingStatuses map[string]bool
+	// connect, known, names and list are the CLI config's; tests stand in a
+	// second daemon here.
+	connect func(name string) (*commands.IncusCommand, error)
+	known   func(name string) bool
+	names   func() []string
+	list    func() []*commands.Remote
 }
 
 type remoteFailure struct {
 	err error
 	at  time.Time
-}
-
-type remoteStatuses struct {
-	byProject map[string]commands.ComposeProjectState
-	err       error
 }
 
 // stackRemote is the remote a stack is on, the session's when it names none.
@@ -74,19 +67,6 @@ func (m *Model) publishHostFor(remote string) string {
 	}
 
 	return ""
-}
-
-// remotesChangedMsg says a remote connected or its statuses changed.
-type remotesChangedMsg struct{}
-
-// remoteStatusErr is why another remote's statuses couldn't be read last
-// time, without asking it: a remote known to be away is no reason to wait
-// out a request to it.
-func (r *remoteCommands) remoteStatusErr(remote string) error {
-	r.mutex.Lock()
-	defer r.mutex.Unlock()
-
-	return r.statuses[remote].err
 }
 
 // get is remote's command, or errConnecting while a connection is made
@@ -117,10 +97,6 @@ func (r *remoteCommands) get(remote string) (*commands.IncusCommand, error) {
 	go func() {
 		command, err := r.connect(remote)
 		r.store(remote, command, err)
-
-		if r.connected != nil {
-			r.connected()
-		}
 	}()
 
 	return nil, errConnecting
@@ -167,52 +143,316 @@ func (r *remoteCommands) store(remote string, command *commands.IncusCommand, er
 	r.commands[remote] = command
 }
 
-// cachedStatuses is remote's compose statuses as last read, false when
-// none has been yet, and starts another read unless one is under way.
-// changed is told when that read finds something different.
-func (r *remoteCommands) cachedStatuses(remote string, read func() (map[string]commands.ComposeProjectState, error), changed func()) (remoteStatuses, bool) {
-	r.mutex.Lock()
-	defer r.mutex.Unlock()
+func (m *Model) newRemotes(p *panel) list[*commands.Remote] {
+	return list[*commands.Remote]{
+		panel: p,
+		key:   func(r *commands.Remote) string { return r.Name },
+		version: func(r *commands.Remote) string {
+			st := m.remoteStatus(r)
+			return fmt.Sprint(r.Addr, r.AuthType, r.Default, st)
+		},
+	}
+}
 
-	cached, ok := r.statuses[remote]
-
-	if !r.readingStatuses[remote] {
-		if r.readingStatuses == nil {
-			r.readingStatuses = map[string]bool{}
-		}
-
-		r.readingStatuses[remote] = true
-
-		go func() {
-			byProject, err := read()
-
-			r.mutex.Lock()
-			previous, had := r.statuses[remote]
-			delete(r.readingStatuses, remote)
-
-			// Still connecting says nothing new: the connection's landing
-			// asks again. Otherwise the answer is kept, but only statuses
-			// that changed, or the remote starting or stopping answering,
-			// refresh now: an error worded differently each time would
-			// otherwise refresh, and so read again, without end. The next
-			// poll shows the new wording.
-			read := !errors.Is(err, errConnecting)
-			changes := read && (!had || !reflect.DeepEqual(previous.byProject, byProject) || (previous.err == nil) != (err == nil))
-
-			if read {
-				if r.statuses == nil {
-					r.statuses = map[string]remoteStatuses{}
-				}
-
-				r.statuses[remote] = remoteStatuses{byProject: byProject, err: err}
-			}
-			r.mutex.Unlock()
-
-			if changes {
-				changed()
-			}
-		}()
+func (m *Model) remoteStatus(r *commands.Remote) presentation.RemoteStatus {
+	active := r.Name == m.incus.RemoteName() && m.switchingRemote == ""
+	project := m.incus.ProjectName()
+	if m.incus.IsAllProjects() {
+		project = m.tr.AllProjects
 	}
 
-	return cached, ok
+	failure := ""
+	if r.Name == m.failedRemote {
+		failure = m.failedRemoteErr.Error()
+	}
+
+	return presentation.RemoteStatus{
+		Failure:     failure,
+		Active:      active,
+		Connected:   active && m.incus.IsConnected(),
+		Connecting:  r.Name == m.switchingRemote,
+		Version:     m.incus.ServerVersion(),
+		SupportsOCI: m.incus.SupportsOCI(),
+		Project:     project,
+		ReadOnly:    m.isReadOnly(r.Name),
+	}
+}
+
+// remoteStreamKey leaves out the connection's state and the project scope, so
+// neither costs Monitor its lines or Top the sample it rates against.
+func (m *Model) remoteStreamKey() string {
+	r := m.remoteList.selected()
+	if r == nil {
+		return ""
+	}
+
+	st := m.remoteStatus(r)
+
+	return fmt.Sprint(r.Name, "\x00", st.Active, st.Connecting, st.Failure)
+}
+
+func (m *Model) fetchRemotes() fetch {
+	ticket := m.refreshes.remotes.issue()
+	listRemotes := m.remotes.list
+
+	return func() (func(), error) {
+		remotes := listRemotes()
+
+		return func() {
+			if m.refreshes.remotes.admit(ticket) {
+				m.setRemotes(remotes)
+			}
+		}, nil
+	}
+}
+
+func (m *Model) setRemotes(remotes []*commands.Remote) {
+	m.refill(m.remoteList.panel, m.remoteList.keyOf, func() [][]string {
+		m.remoteList.items = remotes
+
+		return m.remoteCells()
+	})
+
+	selected := m.remoteList.selected()
+	if onFailed := selected != nil && selected.Name == m.failedRemote; m.switchingRemote == "" && !onFailed {
+		m.selectRemoteRow(m.incus.RemoteName())
+	}
+}
+
+func (m *Model) rerenderRemotes() {
+	if len(m.remoteList.items) == 0 {
+		return
+	}
+
+	m.refill(m.remoteList.panel, m.remoteList.keyOf, m.remoteCells)
+}
+
+func (m *Model) remoteShape() (showReadOnly, showAddr bool) {
+	for _, r := range m.remoteList.items {
+		if m.isReadOnly(r.Name) {
+			showReadOnly = true
+		}
+		if r.Addr != "" {
+			showAddr = true
+		}
+	}
+
+	return showReadOnly, showAddr
+}
+
+func (m *Model) remoteCells() [][]string {
+	showReadOnly, showAddr := m.remoteShape()
+	active := m.incus.RemoteName()
+
+	cells := make([][]string, len(m.remoteList.items))
+	for i, r := range m.remoteList.items {
+		cells[i] = presentation.GetRemoteDisplayStrings(
+			r, r.Name == active, m.isReadOnly(r.Name), showReadOnly, showAddr, m.tr,
+		)
+	}
+
+	return cells
+}
+
+func (m *Model) remoteFlex() []utils.FlexColumn {
+	showReadOnly, showAddr := m.remoteShape()
+	var flex []utils.FlexColumn
+	if showAddr {
+		addrCol := 1
+		if showReadOnly {
+			addrCol = 2
+		}
+		flex = append(flex, utils.FlexColumn{Index: addrCol, MinWidth: presentation.MinRemoteAddrWidth})
+	}
+	flex = append(flex, utils.FlexColumn{Index: presentation.RemoteNameColumn, MinWidth: presentation.MinRemoteNameWidth})
+
+	return flex
+}
+
+func (m *Model) remoteMainTabs() []mainTab {
+	wrap := m.cfg.UserConfig.Gui.WrapMainPanel
+
+	return []mainTab{
+		{key: "info", title: m.tr.InfoTitle, task: m.remoteInfoTask, wrap: wrap},
+		{key: "top", title: m.tr.TopTitle, task: m.remoteTopTask, itemKey: m.remoteStreamKey},
+		{key: "monitor", title: m.tr.MonitorTitle, task: m.remoteMonitorTask, itemKey: m.remoteStreamKey, wrap: wrap, autoscroll: true},
+		{key: "storage", title: m.tr.StoragePoolsTitle, task: m.remoteStorageTask, itemKey: m.remoteStreamKey},
+	}
+}
+
+// mainArrow is what the arrows (and h/l) do in main: scroll it sideways,
+// unless main was entered from Remotes - then they walk that panel's tabs
+// instead, left off Info returning to the Remotes list and right stopping at
+// the last tab.
+func (m *Model) mainArrow(step int) {
+	if m.mainParent != remotesView {
+		if step < 0 {
+			m.main.scrollLeft(m.cfg.UserConfig.Gui.ScrollHeight)
+		} else {
+			m.main.scrollRight(m.cfg.UserConfig.Gui.ScrollHeight)
+		}
+		return
+	}
+
+	p := m.panelNamed(remotesView)
+	switch {
+	case step < 0 && p.mainTab <= 0:
+		m.exitMain()
+	case step > 0 && p.mainTab >= len(p.mainTabs())-1:
+		return
+	default:
+		m.cycleMainTab(p, step)
+	}
+}
+
+func (m *Model) remoteInfoTask() mainTaskFunc {
+	r := m.remoteList.selected()
+	var copyRemote *commands.Remote
+	var st presentation.RemoteStatus
+	if r != nil {
+		copied := *r
+		if copied.Addr == "" && r.Name == m.incus.RemoteName() {
+			copied.Addr = m.incus.RemoteURL()
+		}
+		copyRemote = &copied
+		st = m.remoteStatus(r)
+	}
+	tr := m.tr
+
+	return renderString(func() string { return presentation.RemoteInfo(copyRemote, st, tr) })
+}
+
+// selectRemoteRow puts the Remotes cursor on name without firing followRemote.
+func (m *Model) selectRemoteRow(name string) {
+	p := m.remoteList.panel
+	if p == nil {
+		return
+	}
+
+	row := slices.IndexFunc(p.shown, func(item int) bool { return m.remoteList.items[item].Name == name })
+	if row >= 0 {
+		p.selectRow(row, m.listRows(p))
+		m.followedRemote = name
+		return
+	}
+
+	if selected := m.remoteList.selected(); selected != nil {
+		m.followedRemote = selected.Name
+	}
+}
+
+// remoteSettleDelay is how long the Remotes cursor rests on a row before the
+// session follows, so passing a remote doesn't reload every panel.
+const remoteSettleDelay = 300 * time.Millisecond
+
+// remoteSettledMsg is stale once the cursor moves on or another switch starts.
+type remoteSettledMsg struct {
+	name string
+	seq  uint64
+}
+
+// followRemote switches the session once the Remotes cursor settles on another row.
+func (m *Model) followRemote() {
+	if m.currentView() == filterView && m.filter.panel == remotesView {
+		return
+	}
+
+	selected := m.remoteList.selected()
+	if selected == nil || selected.Name == m.followedRemote {
+		return
+	}
+
+	m.followedRemote = selected.Name
+	// A switch under way would bring the cursor back when it lands.
+	m.cancelRemoteSwitch()
+	if selected.Name == m.incus.RemoteName() {
+		return
+	}
+
+	m.switchingRemote = selected.Name
+	m.queue(m.tick(remoteSettleDelay, remoteSettledMsg{selected.Name, m.remoteSwitchSeq}))
+}
+
+func (m *Model) onRemoteSettled(msg remoteSettledMsg) tea.Cmd {
+	if msg.seq != m.remoteSwitchSeq {
+		return nil
+	}
+
+	// No popup and no moving back: either would keep the cursor from the remotes past this one.
+	return m.switchToRemoteOr(msg.name, func(err error) {
+		m.failedRemote, m.failedRemoteErr = msg.name, err
+	})
+}
+
+func (m *Model) cancelRemoteSwitch() {
+	m.failedRemote, m.failedRemoteErr = "", nil
+	if m.switchingRemote == "" {
+		return
+	}
+
+	// Turns away a switch under way, or still waiting for the cursor to settle.
+	m.remoteSwitchSeq++
+	m.switchingRemote = ""
+	m.removeStatus(m.tr.ConnectingStatus)
+}
+
+func onRemoteRow(action func(*Model, *commands.Remote) tea.Cmd) func(*Model) tea.Cmd {
+	return func(m *Model) tea.Cmd {
+		r := m.remoteList.selected()
+		if r == nil {
+			return nil
+		}
+
+		return action(m, r)
+	}
+}
+
+// remotePaletteItem has the palette switch only on enter: tab lists what can
+// be done with the remote without moving the cursor, which the session follows.
+func (m *Model) remotePaletteItem(item *menuItem, name string) {
+	onRemote := func(action func(*Model, *commands.Remote) tea.Cmd) func(*Model) tea.Cmd {
+		return func(m *Model) tea.Cmd {
+			i := slices.IndexFunc(m.remoteList.items, func(r *commands.Remote) bool { return r.Name == name })
+			if i < 0 {
+				m.openError(fmt.Sprintf(m.tr.PaletteItemGone, name))
+				return nil
+			}
+
+			return action(m, m.remoteList.items[i])
+		}
+	}
+
+	item.onPress = onRemote(func(m *Model, r *commands.Remote) tea.Cmd {
+		m.focusView(remotesView)
+		return m.switchToRemote(r.Name)
+	})
+	item.onTab = onRemote(func(m *Model, _ *commands.Remote) tea.Cmd {
+		row := func(description string, onPress func(*Model) tea.Cmd) *menuItem {
+			return &menuItem{
+				labelColumns: []string{"", m.tr.RemotesTitle, description, ""},
+				filterText:   description + " " + m.tr.RemotesTitle,
+				onPress:      onPress,
+			}
+		}
+		m.openPaletteItems(name, []*menuItem{
+			row(m.tr.SwitchToRemote, item.onPress),
+			row(m.tr.Copy, onRemote((*Model).remoteCopy)),
+		})
+
+		return nil
+	})
+}
+
+func (m *Model) remoteCopy(r *commands.Remote) tea.Cmd {
+	addr := r.Addr
+	if addr == "" && r.Name == m.incus.RemoteName() {
+		addr = m.incus.RemoteURL()
+	}
+
+	m.copyMenu(
+		copyValue{m.tr.CopyName, cmp.Or(r.Name, "")},
+		copyValue{m.tr.CopyURL, addr},
+	)
+
+	return nil
 }

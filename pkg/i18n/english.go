@@ -148,6 +148,7 @@ type TranslationSet struct {
 	CopyProject                  string
 	CopyDirectory                string
 	CopySnapshotRef              string
+	CopyURL                      string
 	InstanceTitle                string
 	InstancesTitle               string
 	ImagesTitle                  string
@@ -177,8 +178,6 @@ type TranslationSet struct {
 	LoadingStatus                string
 	Loading                      string
 	ConnectingStatus             string
-	ConnectingTo                 string
-	CannotReachRemote            string
 	UnknownRemote                string
 	VolumesTitle                 string
 	NoVolumes                    string
@@ -216,7 +215,6 @@ type TranslationSet struct {
 	SavingStatus                  string
 	CannotEditLocalStack          string
 	EditComposeFile               string
-	SwitchToStackRemote           string
 	AddStackPrompt                string
 	AddStackHint                  string
 	AddingStackStatus             string
@@ -282,12 +280,19 @@ type TranslationSet struct {
 	PressEnterToReturn           string
 	ExitShellToReturn            string
 
-	LogsTitle        string
-	ConfigTitle      string
-	EnvTitle         string
-	SnapshotsTitle   string
-	TopTitle         string
-	NothingToDisplay string
+	LogsTitle         string
+	ConfigTitle       string
+	EnvTitle          string
+	SnapshotsTitle    string
+	TopTitle          string
+	MonitorTitle      string
+	StoragePoolsTitle string
+	NothingToDisplay  string
+
+	MonitorWaiting      string
+	MonitorDisconnected string
+	NoRunningInstances  string
+	NoStoragePools      string
 
 	CannotListProcesses                string
 	CannotListProcessesStoppedInstance string
@@ -314,8 +319,11 @@ type TranslationSet struct {
 	SwitchProject string
 	ProjectsTitle string
 	SwitchRemote  string
-	RemotesTitle  string
-	AllProjects   string
+	// SwitchToRemote is the palette's, on one remote.
+	SwitchToRemote string
+	RemotesTitle   string
+	NoRemotes      string
+	AllProjects    string
 
 	ReadOnly        string
 	ReadOnlyRemote  string
@@ -565,6 +573,7 @@ func englishSet() TranslationSet {
 		CopyProject:                  "project",
 		CopyDirectory:                "directory",
 		CopySnapshotRef:              "owner/snapshot",
+		CopyURL:                      "URL",
 
 		MainTitle:                    "Main",
 		InstanceTitle:                "Instance",
@@ -600,9 +609,7 @@ func englishSet() TranslationSet {
 		LoadingStatus:                "loading",
 		Loading:                      "Loading…",
 		ConnectingStatus:             "connecting",
-		ConnectingTo:                 "connecting to %s",
-		CannotReachRemote:            "can't reach %s - the stack's Info says why",
-		UnknownRemote:                "no remote %q in the incus CLI's config - renamed or removed? 'e' points the stack at another",
+		UnknownRemote:                "no remote %q in the incus CLI's config - renamed or removed?",
 		VolumesTitle:                 "Volumes",
 		NoVolumes:                    "No volumes",
 		DeleteVolume:                 "Are you sure you want to delete volume %s?",
@@ -634,14 +641,13 @@ func englishSet() TranslationSet {
 		NoStackSelected:              "No stack selected - add one to the Stacks panel with 'a'.",
 		AddStack:                     "add stack",
 		RemoveStack:                  "remove stack from the list",
-		EditStack:                    "edit stack's remote and directory",
-		EditStackPrompt:              "Edit stack: [remote:]directory",
+		EditStack:                    "edit stack's directory",
+		EditStackPrompt:              "Edit stack: directory",
 		EditStackHint:                "enter to save · esc to cancel",
 		SavingStatus:                 "saving",
 		CannotEditLocalStack:         "%s is the stack lazyincus started with, from the working directory or -P. It isn't saved, so there's nothing to edit: start lazyincus elsewhere, or add the directory with 'a'.",
 		EditComposeFile:              "edit compose file in $EDITOR",
-		SwitchToStackRemote:          "switch to the stack's remote",
-		AddStackPrompt:               "Add stack: [remote:]directory",
+		AddStackPrompt:               "Add stack: directory",
 		AddStackHint:                 "enter to add · esc to cancel",
 		AddingStackStatus:            "adding stack",
 		StackAlreadyListed:           "%s is already listed.",
@@ -701,8 +707,15 @@ func englishSet() TranslationSet {
 		ConfirmComposeStop:            "Are you sure you want to stop %s?",
 		ConfirmComposeKill:            "Are you sure you want to force stop %s?",
 
-		SnapshotsTitle: "Snapshots",
-		TopTitle:       "Top",
+		SnapshotsTitle:    "Snapshots",
+		TopTitle:          "Top",
+		MonitorTitle:      "Monitor",
+		StoragePoolsTitle: "Storage Pools",
+
+		MonitorWaiting:      "Waiting for events…",
+		MonitorDisconnected: "Event stream disconnected: %s",
+		NoRunningInstances:  "No running instances",
+		NoStoragePools:      "No storage pools",
 
 		NothingToDisplay:                   "Nothing to display",
 		CannotListProcesses:                "Could not list processes.\n\n`ps` has to exist inside the instance, and a VM also\nneeds the Incus guest agent running.",
@@ -732,14 +745,16 @@ func englishSet() TranslationSet {
 		MatchOf:      "%d of %d",
 		NoMatches:    "no matches",
 
-		NextPanel:     "next panel",
-		PrevPanel:     "previous panel",
-		FocusPanel:    "focus %s panel",
-		SwitchProject: "switch project",
-		ProjectsTitle: "Projects",
-		SwitchRemote:  "switch remote",
-		RemotesTitle:  "Remotes",
-		AllProjects:   "all projects",
+		NextPanel:      "next panel",
+		PrevPanel:      "previous panel",
+		FocusPanel:     "focus %s panel",
+		SwitchProject:  "switch project",
+		ProjectsTitle:  "Projects",
+		SwitchRemote:   "switch remote",
+		SwitchToRemote: "switch to this remote",
+		RemotesTitle:   "Remotes",
+		NoRemotes:      "No remotes",
+		AllProjects:    "all projects",
 
 		ReadOnly:        "read-only",
 		ReadOnlyRemote:  "%s is read-only in the config, so lazyincus changes nothing there.",

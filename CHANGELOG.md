@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A Remotes side panel (`0`) lists the CLI's remotes and switches as you move through it; its tabs show the server's usage, live events and storage pools.
+- `→` on Remotes enters the main panel, whose arrows then walk its tabs.
+- `ctrl+p` finds remotes: `enter` switches to one, `tab` lists its actions without switching.
 - Compose and backup verbs run in a dock under the main panel, several at once, newest tab first; `t` focuses and enlarges it, `d` stops or closes a tab.
 - `t` in the dock hides it, remembered across restarts; `t` again or a failed command brings it back.
 - `T` lists the dock's commands with their status: type to filter, `enter` to go to one; `ctrl+p` finds them too.
@@ -16,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dock shows incus-compose's live progress, redrawn in place and in colour, with a version newer than 1.4.2.
 
 ### Changed
+- The Stacks panel lists only the active remote's stacks: no remote column, no `<remote>:` before the directory in `a` and `e`, no `space` to switch.
 - Compose verbs no longer take over the terminal; `gui.commandOutput: terminal` brings that back.
 - `M` follows logs in a dock tab, stopped with `d`.
 - Typed `;` lines run in the dock when lazyincus knows the verb needs no terminal.

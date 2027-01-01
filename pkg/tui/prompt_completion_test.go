@@ -107,13 +107,13 @@ func TestCompletionLeavesTheTitleWholeOnANarrowScreen(t *testing.T) {
 
 	press(m, ":")
 	border := promptBorder(t, m)
-	assert.Contains(t, border, "─incus on site-a─", "the hint, cut, kept off the title")
+	assert.Contains(t, border, "╭─incus─", "the hint, cut, kept off the title")
 	assert.Contains(t, border, "…")
 
 	typeText(m, "start i")
 	press(m, "tab")
 	border = promptBorder(t, m)
-	assert.Contains(t, border, "─incus on site-a─")
+	assert.Contains(t, border, "╭─incus─")
 	assert.Contains(t, border, "instance-one")
 	assert.Contains(t, border, "…")
 }
@@ -123,7 +123,7 @@ func promptBorder(t *testing.T, m *Model) string {
 	t.Helper()
 
 	for _, line := range screen(m) {
-		if strings.Contains(line, "incus on") {
+		if strings.Contains(line, "╭─incus─") {
 			return line
 		}
 	}

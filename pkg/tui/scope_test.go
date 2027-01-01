@@ -4,8 +4,11 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/lxc/incus/v7/shared/api"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tallica/lazyincus/pkg/commands"
@@ -31,8 +34,129 @@ func TestTheRemotesMenuStartsOnTheSessions(t *testing.T) {
 	assert.Equal(t, []string{"*", "fake"}, m.topMenu().selectedItem().labelColumns)
 }
 
+// Moving through the Remotes panel switches the session immediately.
+func TestRemotesPanelSwitchesImmediatelyOnCursorMove(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	pve01 := incustest.New(incustest.Server{
+		Version:   "7.6",
+		URL:       "https://192.0.2.10:8443",
+		Instances: []api.InstanceFull{composeFixture("default", "only-on-pve01", "")},
+	})
+	m := start(t, options{remotes: map[string]*incustest.Server{"pve01": pve01}}, 140, 40)
+
+	require.Equal(t, "fake", m.remoteList.selected().Name)
+
+	press(m, "0")
+	assert.Equal(t, "remotes", m.currentView())
+	assert.Contains(t, strings.Join(screen(m), "\n"), "Name:         fake")
+
+	press(m, "j")
+	assert.Equal(t, "remotes", m.currentView(), "focus stays on Remotes so cursor navigation continues")
+	assert.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, "pve01", os.Getenv("INCUS_REMOTE"))
+	assert.Equal(t, []string{"only-on-pve01"}, instanceNames(m))
+	assert.Contains(t, strings.Join(screen(m), "\n"), "URL:          https://192.0.2.10:8443")
+	assert.Contains(t, strings.Join(screen(m), "\n"), "Version:      7.6")
+
+	press(m, "k")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", os.Getenv("INCUS_REMOTE"))
+}
+
+// A remote that doesn't connect keeps the cursor, Info saying why, so the ones
+// past it stay in reach; the session stays where it was.
+func TestRemotesPanelMovesPastAnUnreachableRemote(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	alpha := incustest.New(incustest.Server{})
+	m := start(t, options{remotes: map[string]*incustest.Server{"alpha": alpha}}, 140, 40)
+
+	// Sorted: alpha, down, fake.
+	press(m, "0", "k")
+	assert.Empty(t, m.popups)
+	assert.Equal(t, "down", m.remoteList.selected().Name)
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", os.Getenv("INCUS_REMOTE"))
+	assert.Regexp(t, `Status: +.*no answer`, strings.Join(screen(m), "\n"))
+
+	press(m, "]")
+	assert.Contains(t, strings.Join(screen(m), "\n"), "no answer", "Top says why too, rather than trying again")
+	press(m, "[")
+
+	run(m, refresh(m.fetchRemotes()))
+	assert.Equal(t, "down", m.remoteList.selected().Name, "a refresh leaves the cursor")
+
+	press(m, "k")
+	assert.Equal(t, "alpha", m.incus.RemoteName())
+	assert.Empty(t, m.failedRemote)
+}
+
+func TestRemotesPanelBackFromAnUnreachableRemote(t *testing.T) {
+	m := start(t, options{remotes: map[string]*incustest.Server{}}, 140, 40)
+
+	press(m, "0", "k", "j")
+	assert.Equal(t, "fake", m.remoteList.selected().Name)
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Empty(t, m.failedRemote)
+	assert.Contains(t, strings.Join(screen(m), "\n"), "Status:       connected")
+}
+
+// From R's menu, which may be open over any panel, the error is a popup.
+func TestTheRemotesMenuSaysWhyARemoteFailed(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	m := start(t, options{remotes: map[string]*incustest.Server{}}, 140, 40)
+	names := instanceNames(m)
+
+	// Sorted: down, fake.
+	press(m, "R", "k", "enter")
+
+	require.NotEmpty(t, m.popups)
+	assert.Contains(t, m.popups[0].message, "no answer")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", m.remoteList.selected().Name)
+	assert.Equal(t, names, instanceNames(m))
+
+	press(m, "esc")
+	assert.Empty(t, m.popups)
+	assert.Equal(t, "fake", m.incus.RemoteName())
+}
+
+// Filtering the Remotes panel waits for enter to switch, and esc leaves the session where it was.
+func TestRemotesPanelFilterCommitsOnEnterAndCancelsOnEsc(t *testing.T) {
+	alpha := incustest.New(incustest.Server{})
+	pve01 := incustest.New(incustest.Server{})
+	m := start(t, options{remotes: map[string]*incustest.Server{"alpha": alpha, "pve01": pve01}}, 140, 40)
+
+	press(m, "0", "/")
+	typeText(m, "pve")
+	assert.Equal(t, "fake", m.incus.RemoteName(), "typing in the filter doesn't switch yet")
+
+	press(m, "esc")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", m.remoteList.selected().Name)
+
+	press(m, "/")
+	typeText(m, "pve")
+	press(m, "enter")
+	assert.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, "pve01", m.remoteList.selected().Name)
+}
+
+func TestRemotesPanelCopy(t *testing.T) {
+	pve01 := incustest.New(incustest.Server{URL: "https://192.0.2.10:8443"})
+	m := start(t, options{remotes: map[string]*incustest.Server{"pve01": pve01}}, 140, 40)
+
+	press(m, "0", "j", "y")
+	require.NotNil(t, m.topMenu())
+	labels := lo.Map(m.topMenu().items, func(item *menuItem, _ int) string { return item.labelColumns[0] })
+	assert.Contains(t, labels, m.tr.CopyName)
+	assert.Contains(t, labels, m.tr.CopyURL)
+}
+
 // Switching moves every panel, the footer and the shell-outs onto the new
-// remote, and a stack pinned to the one left keeps reading from it.
+// remote, and hides stacks pinned to the remote just left.
 func TestSwitchingRemote(t *testing.T) {
 	t.Setenv("INCUS_REMOTE", "fake")
 
@@ -51,18 +175,15 @@ func TestSwitchingRemote(t *testing.T) {
 	run(m, m.switchToRemote("pve01"))
 
 	assert.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, "pve01", m.remoteList.selected().Name)
 	assert.Equal(t, "pve01", os.Getenv("INCUS_REMOTE"))
 	assert.Equal(t, []string{"only-on-pve01"}, instanceNames(m))
 	assert.Contains(t, screen(m)[39], "pve01/all projects")
 
-	// No stack is on pve01, so the focus leaves Stacks for Instances.
+	// No stack is on pve01, so Stacks is empty and focus leaves Stacks for Instances.
 	assert.Equal(t, "instances", m.currentView())
 	assert.False(t, m.stacksHere)
-
-	// fake is a remote like any other now, and still answers for its stack.
-	press(m, "1")
-	untilRemotes(t, m, func() bool { return len(m.serviceRows.items) == 1 && m.stacks.items[0].Status() == "Running" })
-	assert.Equal(t, "Services (default on fake)", m.servicesTitle())
+	assert.Empty(t, m.stacks.items)
 }
 
 func instanceNamesIn(m *Model, panel string) []string {
@@ -169,4 +290,105 @@ func TestARemoteWithoutOCIHasNoStacks(t *testing.T) {
 
 	assert.False(t, m.panelNamed(stacksView).isHidden())
 	assert.NotContains(t, screen(m)[39], m.tr.NoStacksHere)
+}
+
+// A connected remote passed on the way to another isn't switched to, nor does
+// its switch landing late bring the cursor back.
+func TestRemotesPanelSwitchesOnlyOnceTheCursorSettles(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	remotes := map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{}), "pve02": incustest.New(incustest.Server{})}
+	m := start(t, options{remotes: remotes}, 140, 40)
+
+	var settled []tea.Msg
+	m.after = func(_ time.Duration, msg tea.Msg) tea.Cmd {
+		if _, ok := msg.(remoteSettledMsg); ok {
+			settled = append(settled, msg)
+		}
+
+		return nil
+	}
+	land := func(i int) { run(m, func() tea.Msg { return settled[i] }) }
+
+	// Sorted: down, fake, pve01, pve02.
+	press(m, "0", "j", "j")
+	require.Len(t, settled, 2)
+	assert.Equal(t, "fake", m.incus.RemoteName())
+
+	run(m, refresh(m.fetchRemotes()))
+	assert.Equal(t, "pve02", m.remoteList.selected().Name, "a refresh meanwhile leaves the cursor")
+
+	land(0)
+	assert.Equal(t, "fake", m.incus.RemoteName(), "pve01 was only passed")
+	assert.Equal(t, "pve02", m.remoteList.selected().Name)
+
+	land(1)
+	assert.Equal(t, "pve02", m.incus.RemoteName())
+
+	press(m, "k", "j")
+	land(2)
+	assert.Equal(t, "pve02", m.incus.RemoteName(), "back on the session's own")
+
+	// Under way to pve01, its answer not in yet, the cursor moves on.
+	press(m, "k")
+	_, connecting := m.Update(settled[len(settled)-1])
+	press(m, "j")
+	run(m, connecting)
+	assert.Equal(t, "pve02", m.incus.RemoteName())
+	assert.Equal(t, "pve02", m.remoteList.selected().Name)
+}
+
+func TestThePaletteSwitchesRemoteOnlyWhenAccepted(t *testing.T) {
+	t.Setenv("INCUS_REMOTE", "fake")
+
+	pve01 := incustest.New(incustest.Server{URL: "https://192.0.2.10:8443"})
+	m := start(t, options{remotes: map[string]*incustest.Server{"pve01": pve01}}, 140, 40)
+	stays := func(why string) {
+		t.Helper()
+		assert.Equal(t, "fake", m.incus.RemoteName(), why)
+		assert.Equal(t, "fake", m.remoteList.selected().Name, why)
+		assert.Equal(t, instancesView, m.currentSideView(), why)
+	}
+
+	openPaletteWith(m, "pve01")
+	press(m, "tab")
+	shown := strings.Join(screen(m), "\n")
+	assert.Contains(t, shown, "Commands: pve01")
+	assert.Contains(t, shown, m.tr.SwitchToRemote)
+	stays("tab only lists")
+
+	press(m, "esc")
+	assert.Empty(t, m.popups)
+	stays("esc")
+
+	openPaletteWith(m, "pve01")
+	press(m, "tab")
+	typeText(m, "copy")
+	press(m, "enter")
+	assert.Contains(t, strings.Join(menuRows(m, screen(m)), "\n"), "https://192.0.2.10:8443", "the picked remote's")
+	press(m, "esc")
+	stays("copy")
+
+	openPaletteWith(m, "pve01")
+	press(m, "tab")
+	typeText(m, "switch")
+	press(m, "enter")
+	assert.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, remotesView, m.currentView())
+
+	openPaletteWith(m, "fake")
+	press(m, "enter")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", m.remoteList.selected().Name)
+}
+
+func TestThePaletteSaysWhyARemoteFailed(t *testing.T) {
+	m := start(t, options{remotes: map[string]*incustest.Server{}}, 140, 40)
+
+	openPaletteWith(m, "down")
+	press(m, "enter")
+	require.NotEmpty(t, m.popups)
+	assert.Contains(t, m.popups[0].message, "no answer")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, "fake", m.remoteList.selected().Name)
 }

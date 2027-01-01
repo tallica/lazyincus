@@ -1,10 +1,17 @@
-╭─[1]─Instances───────────────────────────────╮╭─Devices - Config──────────────────────────────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││NAME TYPE SETTINGS                                                                         │
-│web                              running   c…││eth0 nic  name=eth0 network=incusbr0                                                       │
-│db                               stopped   c…││root disk path=/ pool=default                                                              │
+╭─[0]─Remotes─────────────────────────────────╮╭─Devices - Config──────────────────────────────────────────────────────────────────────────╮
+│* fake                                       ││NAME TYPE SETTINGS                                                                         │
+│                                             ││eth0 nic  name=eth0 network=incusbr0                                                       │
+│                                             ││root disk path=/ pool=default                                                              │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[1]─Instances───────────────────────────────╮│                                                                                           │
+│a-name-long-enough-to-be-cut-off running   c…││                                                                                           │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
@@ -20,16 +27,9 @@
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 ╰─────────────────────────────────────────────╯│                                                                                           │
 ╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │default 2 eth0 root Default Incus profile    ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │

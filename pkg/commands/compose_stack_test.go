@@ -68,25 +68,6 @@ func TestStackRef(t *testing.T) {
 	}
 }
 
-// A prefix is a remote only when it names one: anything else is part of
-// the path.
-func TestSplitStackInput(t *testing.T) {
-	known := func(name string) bool { return name == "pve01" }
-
-	for input, want := range map[string][2]string{
-		" pve01:~/caddy ":  {"pve01", "~/caddy"}, //nolint:gocritic // the blanks are what's tested
-		"pve01:":           {"pve01", ""},
-		"~/caddy":          {"", "~/caddy"},
-		"other:~/caddy":    {"", "other:~/caddy"},
-		"./pve01:x":        {"", "./pve01:x"},
-		"stacks/pve01:x":   {"", "stacks/pve01:x"},
-		"/srv/pve01:caddy": {"", "/srv/pve01:caddy"},
-	} {
-		remote, path := SplitStackInput(input, known)
-		assert.Equal(t, want, [2]string{remote, path}, input)
-	}
-}
-
 func TestComposeCmdNamesItsRemote(t *testing.T) {
 	command := NewDummyIncusCommand()
 	command.remoteName = "pve01"

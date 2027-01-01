@@ -1,25 +1,29 @@
-╭─[1]─Instances───────────────────────────────╮╭─Config────────────────────────────────────────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││Remote:       fake                                                                         │
-│web                              running   c…││Project:      default                                                                      │
-│db                               stopped   c…││Name:         data                                                                         │
+╭─[0]─Remotes─────────────────────────────────╮╭─Config────────────────────────────────────────────────────────────────────────────────────╮
+│* fake                                       ││Remote:       fake                                                                         │
+│                                             ││Project:      default                                                                      │
+│                                             ││Name:         data                                                                         │
 │                                             ││Pool:         default (dir)                                                                │
 │                                             ││Pool space:   5.00GiB of 50.00GiB used (10%)                                               │
 │                                             ││Type:         custom                                                                       │
 │                                             ││Content type:                                                                              │
 │                                             ││Size:         512.00MiB                                                                    │
-│                                             ││Used by:      nothing                                                                      │
-│                                             ││                                                                                           │
-│                                             ││Full details:                                                                              │
-╰─────────────────────────────────────────────╯│                                                                                           │
-╭─[2]─Snapshots (data)────────────────────────╮│config: null                                                                               │
-│before-migration 2026/09/22 06:00 UTC        ││description: ""                                                                            │
+╰─────────────────────────────────────────────╯│Used by:      nothing                                                                      │
+╭─[1]─Instances───────────────────────────────╮│                                                                                           │
+│a-name-long-enough-to-be-cut-off running   c…││Full details:                                                                              │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││config: null                                                                               │
+│                                             ││description: ""                                                                            │
 │                                             ││name: data                                                                                 │
 │                                             ││type: custom                                                                               │
 │                                             ││used_by: null                                                                              │
 │                                             ││location: ""                                                                               │
-│                                             ││content_type: ""                                                                           │
-│                                             ││project: default                                                                           │
-│                                             ││created_at: "0001-01-01T00:00:00Z"                                                         │
+╰─────────────────────────────────────────────╯│content_type: ""                                                                           │
+╭─[2]─Snapshots (data)────────────────────────╮│project: default                                                                           │
+│before-migration 2026/09/22 06:00 UTC        ││created_at: "0001-01-01T00:00:00Z"                                                         │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
@@ -27,10 +31,6 @@
 ╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │data 0 512.00MiB default custom              ││                                                                                           │
 │web  1           default container           ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │

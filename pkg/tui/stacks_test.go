@@ -1,12 +1,10 @@
 package tui
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,34 +18,20 @@ import (
 	"github.com/tallica/lazyincus/pkg/config"
 )
 
-// untilRemotes delivers what other remotes tell the model until done.
-func untilRemotes(t *testing.T, m *Model, done func() bool) {
-	t.Helper()
-
-	for range 10 {
-		if done() {
-			return
-		}
-
-		deliver(t, m)
-	}
-
-	require.True(t, done(), "the remotes never settled")
-}
-
 func instanceNames(m *Model) []string {
 	p := m.panelNamed("instances")
 
 	return lo.Map(p.shown, func(item int, _ int) string { return m.instances.items[item].Name })
 }
 
-// Stacks is [1] and focused first, its listing reading the local stack.
+// Stacks is [1] under [0] Remotes and focused first when a stack is on the remote.
 func TestStacksAreFocusedFirst(t *testing.T) {
 	root := t.TempDir()
 	m := start(t, options{compose: true, localStack: testStack(t, root, "default", "web")}, 140, 40)
 
 	assert.Equal(t, "stacks", m.currentView())
-	assert.Contains(t, screen(m)[0], "[1]─Stacks")
+	assert.Contains(t, screen(m)[0], "[0]─Remotes")
+	assert.Contains(t, strings.Join(screen(m), "\n"), "[1]─Stacks")
 	assert.Len(t, m.stacks.items, 1)
 	assert.Equal(t, "default", m.stacks.selected().Name)
 }
@@ -73,7 +57,8 @@ func TestNoStackHereCollapsesStacks(t *testing.T) {
 
 	assert.Equal(t, "instances", m.currentView())
 	assert.False(t, m.stacksHere)
-	assert.Contains(t, screen(m)[0], "[1]─Stacks (1)")
+	assert.Empty(t, m.stacks.items)
+	assert.Contains(t, strings.Join(screen(m), "\n"), "[1]─Stacks (0)")
 
 	press(m, "1")
 	assert.Equal(t, "stacks", m.currentView())
@@ -92,7 +77,7 @@ func TestNoStackHereWithoutCollapse(t *testing.T) {
 	}, 140, 40)
 
 	assert.Equal(t, "stacks", m.currentView())
-	assert.Contains(t, screen(m)[0], "[1]─Stacks─")
+	assert.Contains(t, strings.Join(screen(m), "\n"), "[1]─Stacks─")
 }
 
 // A popup opened before the stacks are first read hands the focus to
@@ -177,66 +162,39 @@ func TestStackFilterNarrowsTheProjectSpan(t *testing.T) {
 	assert.True(t, m.instances.span)
 }
 
-// A stack pinned to another remote is that remote's: its statuses come
-// from a read off to one side, and show once it lands.
-func TestAStackPinnedToARemote(t *testing.T) {
-	pinned := testStack(t, t.TempDir(), "shop", "api")
-	pinned.Remote = "pve01"
+// Stacks saved for different remotes appear only when their own remote is active.
+func TestStacksShowOnlyTheActiveRemotesStacks(t *testing.T) {
+	here := testStack(t, t.TempDir(), "default", "web")
+	here.Remote = "fake"
+	there := testStack(t, t.TempDir(), "shop", "api")
+	there.Remote = "pve01"
+
 	pve01 := incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("shop", "api-1", "api")}})
+	server := incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("default", "web", "web")}})
 
 	m := start(t, options{
-		compose: true, savedStacks: []*commands.ComposeStack{pinned}, remotes: map[string]*incustest.Server{"pve01": pve01},
+		compose: true, server: server, savedStacks: []*commands.ComposeStack{here, there},
+		remotes: map[string]*incustest.Server{"pve01": pve01},
 	}, 140, 40)
 
-	assert.True(t, m.stacks.items[0].StatusPending)
-	assert.True(t, m.stacksElsewhere)
-
-	untilRemotes(t, m, func() bool { return !m.stacks.items[0].StatusPending })
-	assert.Equal(t, "Running", m.stacks.items[0].Status())
-	assert.Regexp(t, `pve01 +shop`, strings.Join(rowsOf(m, "stacks"), "\n"))
-}
-
-// A remote that doesn't answer marks its own stacks, and only those.
-func TestAStackOnAnUnreachableRemote(t *testing.T) {
-	unreachable := testStack(t, t.TempDir(), "shop", "api")
-	unreachable.Remote = "down"
-	local := testStack(t, t.TempDir(), "default", "web")
-
-	m := start(t, options{
-		compose: true, localStack: local, savedStacks: []*commands.ComposeStack{unreachable},
-	}, 140, 40)
-
-	untilRemotes(t, m, func() bool { return m.stacks.items[1].StatusErr != nil })
-
-	assert.Equal(t, []string{"none", "unreachable"}, lo.Map(m.stacks.items, func(stack *commands.ComposeStack, _ int) string {
-		if stack.StatusErr != nil {
-			return "unreachable"
-		}
-
-		return stack.Status()
-	}))
-	assert.Empty(t, m.popups)
-}
-
-// A stack whose remote has gone from the CLI's config says so, rather than trying to connect.
-func TestAStackOnARemoteThatIsGone(t *testing.T) {
-	gone := testStack(t, t.TempDir(), "shop", "api")
-	gone.Remote = "old-vm"
-
-	m := newTestModel(t, options{compose: true, savedStacks: []*commands.ComposeStack{gone}})
-	connect := m.remotes.connect
-	m.remotes.connect = func(remote string) (*commands.IncusCommand, error) {
-		assert.NotEqual(t, "old-vm", remote)
-		return connect(remote)
+	names := func() []string {
+		return lo.Map(m.stacks.items, func(s *commands.ComposeStack, _ int) string { return s.Name })
 	}
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	run(m, m.Init())
 
-	untilRemotes(t, m, func() bool { return m.stacks.items[0].StatusErr != nil })
-	assert.ErrorContains(t, m.stacks.items[0].StatusErr, `no remote "old-vm" in the incus CLI's config`)
+	assert.Equal(t, []string{"default"}, names())
+	assert.Equal(t, "Running", m.stacks.items[0].Status())
+
+	press(m, "0", "j")
+	assert.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, []string{"shop"}, names())
+	assert.Equal(t, "Running", m.stacks.items[0].Status())
+
+	press(m, "k")
+	assert.Equal(t, "fake", m.incus.RemoteName())
+	assert.Equal(t, []string{"default"}, names())
 }
 
-// The local stack saved too is one row, which the saved entry's remote names.
+// The local stack saved too is one row on its remote, while another remote's saved entry stays hidden until switched to.
 func TestTheLocalStackSavedIsOneRow(t *testing.T) {
 	local := testStack(t, t.TempDir(), "default", "web")
 	saved, elsewhere := *local, *local
@@ -247,96 +205,18 @@ func TestTheLocalStackSavedIsOneRow(t *testing.T) {
 		remotes: map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{})},
 	}, 140, 40)
 
-	require.Len(t, m.stacks.items, 2)
+	require.Len(t, m.stacks.items, 1)
 	assert.True(t, m.stacks.items[0].Local && m.stacks.items[0].Saved)
 	assert.Equal(t, "fake:"+local.Dir, m.stacks.items[0].Ref())
-	assert.Equal(t, "pve01:"+local.Dir, m.stacks.items[1].Ref())
+
+	press(m, "0", "j")
+	require.Len(t, m.stacks.items, 1)
+	assert.True(t, m.stacks.items[0].Local && m.stacks.items[0].Saved)
+	assert.Equal(t, "pve01:"+local.Dir, m.stacks.items[0].Ref())
 }
 
-// A slow remote holds up nothing: the others show at once, its stack connecting.
-func TestASlowRemoteHoldsUpNothing(t *testing.T) {
-	here := testStack(t, t.TempDir(), "default", "web")
-	here.Remote = "fake"
-	slow := testStack(t, t.TempDir(), "shop", "api")
-	slow.Remote = "pve01"
-
-	answer := make(chan struct{})
-	t.Cleanup(func() {
-		select {
-		case <-answer:
-		default:
-			close(answer)
-		}
-	})
-
-	m := newTestModel(t, options{
-		compose: true, savedStacks: []*commands.ComposeStack{here, slow},
-		server:  incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("default", "web", "web")}}),
-		remotes: map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("shop", "api-1", "api")}})},
-	})
-	connect := m.remotes.connect
-	m.remotes.connect = func(remote string) (*commands.IncusCommand, error) {
-		if remote == "pve01" {
-			<-answer
-		}
-
-		return connect(remote)
-	}
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	run(m, m.Init())
-
-	status := func(name string) string {
-		for _, stack := range m.stacks.items {
-			if stack.Name == name {
-				if stack.StatusPending {
-					return "connecting"
-				}
-
-				return stack.Status()
-			}
-		}
-
-		return ""
-	}
-
-	assert.Equal(t, "Running", status("default"))
-	assert.Equal(t, "connecting", status("shop"))
-	assert.NotEmpty(t, m.instances.items)
-
-	close(answer)
-	untilRemotes(t, m, func() bool { return status("shop") == "Running" })
-}
-
-// A remote whose error is worded differently every time refreshes the stacks
-// when it starts failing, not on every read: each refresh reads again.
-func TestAChangingErrorRefreshesOnce(t *testing.T) {
-	var remotes remoteCommands
-
-	var reads, changes atomic.Int32
-
-	read := func() (map[string]commands.ComposeProjectState, error) {
-		return map[string]commands.ComposeProjectState{}, fmt.Errorf("refused, attempt %d", reads.Add(1))
-	}
-
-	var changed func()
-
-	changed = func() {
-		changes.Add(1)
-		remotes.cachedStatuses("pve01", read, changed)
-	}
-
-	remotes.cachedStatuses("pve01", read, changed)
-
-	require.Eventually(t, func() bool { return reads.Load() == 2 }, 5*time.Second, 5*time.Millisecond)
-	time.Sleep(50 * time.Millisecond)
-
-	assert.Equal(t, int32(2), reads.Load())
-	assert.Equal(t, int32(1), changes.Load())
-	assert.EqualError(t, remotes.remoteStatusErr("pve01"), "refused, attempt 2")
-}
-
-// While the stream is live the stacks poll waits a minute, unless a stack is on another remote.
-func TestTheStacksPollWatchesOtherRemotes(t *testing.T) {
+// While the stream is live the stacks poll waits a minute.
+func TestTheStacksPollWaitsWhileStreamIsLive(t *testing.T) {
 	m := start(t, options{compose: true}, 140, 40)
 	m.eventsLive = true
 	recent := time.Now().Add(-time.Second)
@@ -344,10 +224,6 @@ func TestTheStacksPollWatchesOtherRemotes(t *testing.T) {
 
 	m.Update(slowPollMsg{refreshStacks})
 	assert.Equal(t, recent, m.polledAt[refreshStacks])
-
-	m.stacksElsewhere = true
-	m.Update(slowPollMsg{refreshStacks})
-	assert.True(t, m.polledAt[refreshStacks].After(recent))
 }
 
 const hashKey = "user.label.incus-compose.config-hash"

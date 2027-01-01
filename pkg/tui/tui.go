@@ -74,26 +74,27 @@ type Model struct {
 	// loadStack reads a stack's compose config; tests stand in for incus-compose.
 	loadStack func(dir string) *commands.ComposeStack
 	// stackCache and remotes synchronise themselves: the fetches use them off the loop.
-	stackCache *stackCache
-	remotes    *remoteCommands
-	// notifyRemotes tells the loop a remote connected or its statuses changed.
-	notifyRemotes func()
-	home          string
-	stacks        list[*commands.ComposeStack]
-	stacksHere    bool
-	// stacksElsewhere is whether any listed stack is on another remote.
-	stacksElsewhere bool
+	stackCache      *stackCache
+	remotes         *remoteCommands
+	remoteList      list[*commands.Remote]
+	followedRemote  string
+	switchingRemote string
+	remoteSwitchSeq uint64
+	// failedRemote is the remote the Remotes cursor is on that didn't connect, and why.
+	failedRemote    string
+	failedRemoteErr error
+	home            string
+	stacks          list[*commands.ComposeStack]
+	stacksHere      bool
 	// landing: the first stacks read of a scope leaves Stacks if none is here.
 	landing bool
-	// stackDirs and stackRemotes serve the tabs naming a compose instance's stack.
+	// stackDirs serves the tabs naming a compose instance's stack.
 	stackDirs     map[string]string
-	stackRemotes  []string
 	stackServices map[string]map[string]bool
 	// selectedStack is what Services and Backups follow; nil for none.
 	selectedStack      *commands.ComposeStack
 	composeState       *composeHolder
 	serviceRows        list[*commands.ServiceRow]
-	servicesNote       string
 	showStackInstances bool
 	snapshotsShowAll   bool
 	snapshotsFollow    snapshotsFollow
@@ -201,15 +202,12 @@ func NewModel(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i
 		return m.runSubprocessReturning(cmd, "", after, then)
 	}
 	m.stacksHere, m.landing = true, true
-	m.notifyRemotes = func() {
-		select {
-		case m.inbox <- remotesChangedMsg{}:
-		default: // a full inbox: the next poll asks again
-		}
-	}
 	m.remotes = &remoteCommands{
 		connect: incus.ConnectRemote, known: incus.IsInstanceRemote,
-		names: incus.InstanceRemoteNames, connected: m.notifyRemotes,
+		names: incus.InstanceRemoteNames, list: incus.InstanceRemotes,
+	}
+	if name := incus.RemoteName(); name != "" {
+		m.remotes.store(name, incus.CloneConnection(), nil)
 	}
 	m.panels = m.newPanels()
 
@@ -360,16 +358,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case flushEventsMsg:
 		return m.flushEvents()
 
+	case remoteSettledMsg:
+		return m.onRemoteSettled(msg)
+
 	case instanceUpdatedMsg:
 		return m.refreshUpdated()
 
 	case projectsMsg:
 		m.onProjects(msg)
-
-	case remotesChangedMsg:
-		l := m.incus.NewListing()
-
-		return refreshQuiet(nil, m.fetchStacks(l), m.fetchServices(l))
 
 	case pollMsg:
 		return m.pollInstances()
@@ -562,8 +558,12 @@ func (m *Model) fitMain() {
 
 	tab := p.mainTabs()[p.mainTab]
 	key := p.name + "\x00" + tab.title
-	if p.itemKey != nil {
-		key += "\x00" + p.itemKey()
+	itemKey := p.itemKey
+	if tab.itemKey != nil {
+		itemKey = tab.itemKey
+	}
+	if itemKey != nil {
+		key += "\x00" + itemKey()
 	}
 	if key == m.mainTask.key {
 		return

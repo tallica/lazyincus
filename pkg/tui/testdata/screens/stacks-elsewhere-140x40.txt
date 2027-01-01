@@ -1,37 +1,37 @@
-╭─[1]─Stacks (1)──────────────────────────────╮╭─Info - Logs - Config - Env - Top──────────────────────────────────────────────────────────╮
-╰─────────────────────────────────────────────╯│Remote:       fake                                                                         │
-╭─[2]─Services────────────────────────────────╮│Project:      default                                                                      │
-╰─────────────────────────────────────────────╯│Name:         a-name-long-enough-to-be-cut-off                                             │
-╭─[3]─Instances───────────────────────────────╮│Status:       running                                                                      │
-│a-name-long-enough-to-be-cut-off running   c…││Type:         container                                                                    │
-│web                              running   c…││Image:        Alpine 3.22 amd64                                                            │
-│db                               stopped   c…││Architecture: x86_64                                                                       │
-│                                             ││IPv4:         192.0.2.144                                                                  │
-│                                             ││Snapshots:    0                                                                            │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││CPU:          N/A                                                                          │
-│                                             ││Memory:       N/A                                                                          │
-│                                             ││Processes:    12                                                                           │
+╭─[0]─Remotes─────────────────────────────────╮╭─Info - Logs - Config - Env - Top──────────────────────────────────────────────────────────╮
+│  down                                       ││Remote:       fake                                                                         │
+│* fake                                       ││Project:      default                                                                      │
+│  pve01                                      ││Name:         a-name-long-enough-to-be-cut-off                                             │
+│                                             ││Status:       running                                                                      │
+│                                             ││Type:         container                                                                    │
+│                                             ││Image:        Alpine 3.22 amd64                                                            │
+│                                             ││Architecture: x86_64                                                                       │
+╰─────────────────────────────────────────────╯│IPv4:         192.0.2.144                                                                  │
+╭─[1]─Stacks (0)──────────────────────────────╮│Snapshots:    0                                                                            │
 ╰─────────────────────────────────────────────╯│                                                                                           │
-╭─[4]─Snapshots (a-name-long-enough-to-be-cut─╮│Disk:                                                                                      │
+╭─[2]─Services────────────────────────────────╮│                                                                                           │
+╰─────────────────────────────────────────────╯│CPU:          N/A                                                                          │
+╭─[3]─Instances───────────────────────────────╮│Memory:       N/A                                                                          │
+│a-name-long-enough-to-be-cut-off running   c…││Processes:    12                                                                           │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││Disk:                                                                                      │
 │                                             ││  (no disk usage reported)                                                                 │
 │                                             ││                                                                                           │
 │                                             ││Network:                                                                                   │
 │                                             ││  eth0:                                                                                    │
-│                                             ││    Type:                                                                                  │
-│                                             ││    State:                                                                                 │
+╰─────────────────────────────────────────────╯│    Type:                                                                                  │
+╭─[4]─Snapshots (a-name-long-enough-to-be-cut─╮│    State:                                                                                 │
 │                                             ││    Host interface: veth144                                                                │
 │                                             ││    MTU:        0                                                                          │
 │                                             ││    Received:   0B (0 packets)                                                             │
 │                                             ││    Sent:       0B (0 packets)                                                             │
-╰─────────────────────────────────────────────╯│    IP addresses:                                                                          │
-╭─[5]─Images - Volumes - Networks - Profiles──╮│      inet:  192.0.2.144/ (global)                                                         │
+│                                             ││    IP addresses:                                                                          │
+│                                             ││      inet:  192.0.2.144/ (global)                                                         │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[5]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │Alpine 3.22 amd64 2 0123456789ab 3.00MiB  20…││                                                                                           │
 │Debian 13 amd64   0 fedcba987654 90.00MiB ne…││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │

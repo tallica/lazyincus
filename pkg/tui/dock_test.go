@@ -535,7 +535,7 @@ func TestThePaletteFromTheDockChecksTheListsRemote(t *testing.T) {
 		},
 	}, 140, 40)
 	withFakeRuns(m)
-	press(m, "1")
+	press(m, "0", "j", "1")
 	require.Equal(t, stacksView, m.currentView())
 	dockRun(m, "up shop")
 	press(m, "t")

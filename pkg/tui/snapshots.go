@@ -22,6 +22,8 @@ type snapshotsSpan struct {
 }
 
 func (m *Model) followSelection() {
+	m.followRemote()
+
 	switch m.currentSideView() {
 	case stacksView:
 		m.followStack(m.stacks.selected())

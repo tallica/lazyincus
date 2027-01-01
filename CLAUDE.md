@@ -107,9 +107,10 @@ Resources panel, and Backups a tab beside Snapshots; the number keys,
 Order is both the top-to-bottom layout order and the number-key order. A
 panel can be absent (`hidden` on the panel) - for the session, or Backups
 while no stack is on the session's remote; everything user-facing is
-numbered over `visiblePanels()`, so the first *visible* panel is `[1]` and
-is what the app focuses at startup - unless it's Stacks with no stack on
-the session's remote, which collapses it and Services to their titles and
+numbered over `visiblePanels()` from `0`, so Remotes is `[0]` and `[1]` is
+the first panel after it, which the app focuses at startup - unless that's
+Stacks with no stack
+on the session's remote, which collapses it and Services to their titles and
 hands the focus to Instances ([docs/Panels.md](docs/Panels.md#stacks)).
 `tab`/`shift+tab` cycle through them in that order, stepping from the last
 side panel to have focus; `←`/`→` and `h`/`l` do the same list by list, a
@@ -133,10 +134,7 @@ returns. A keypress wanting a refresh starts it from
 A refresh of several kinds applies each that succeeded even when another
 fails. Refreshes come from the pollers, from actions, and from the daemon's
 event stream (`pkg/tui/events.go`), which says straight away when something
-changes; see [docs/Incus.md](docs/Incus.md). A stack on another remote is
-the one exception to asking inside the fetch: that remote is connected to
-and read in the background (`pkg/tui/remotes.go`), the fetch taking the
-last answer, so a server that's away holds up no poll.
+changes; see [docs/Incus.md](docs/Incus.md).
 
 A main-panel tab's content is built off the loop, in a task goroutine
 (`pkg/tui/tasks.go`), and reaches the screen as a numbered `mainWriteMsg`,
@@ -146,12 +144,15 @@ Each panel's own behaviour — what it lists, its columns, its main-panel
 tabs, what its keys do — is in [docs/Panels.md](docs/Panels.md), in this
 order:
 
-- **Stacks** — compose project directories: the working directory's, or
-  `-P`'s, and every one added with `a`, saved in `state.yml`, each pinned
-  to the Incus remote it was added for. Present only when `incus-compose`
-  is on `PATH` and the session's server runs OCI images, and then it's
-  `[1]`. The only list that spans remotes: everything else is the
-  session's, which `R` or `space` on a stack switches.
+- **Remotes** — the CLI's instance remotes (`[0]`); moving the selection
+  switches the session onto that remote. Its main-panel tabs read the
+  selected remote server-wide — Info, Top, Monitor, Storage Pools
+  ([docs/Panels.md](docs/Panels.md#remotes)).
+- **Stacks** — compose project directories on the session's remote: the
+  working directory's, or `-P`'s, and every one added there with `a`,
+  saved in `state.yml` pinned to the remote it was added on. Present only
+  when `incus-compose` is on `PATH` and the session's server runs OCI
+  images, and then it's `[1]`.
 - **Services** — the selected stack's services, one row each, with a
   replicated service's instances under it; there whenever Stacks is. A
   service is its instances, so the two panels share statuses, columns and

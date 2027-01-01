@@ -1,14 +1,14 @@
-╭─[1]─Instances────╮╭─Info - Logs - Config - Env - Top─────╮
-│a-name-long-enoug…││Remote:       fake                    ▐
-│web              …││Project:      default                 ▐
-│db               …││Name:         a-name-long-enough-to-be│
-╰──────────────────╯│-cut-off                              │
-╭─[2]─Snapshots (a─╮│Status:       running                 │
-│                  ││Type:         container               │
-│                  │╰──────────────────────────────────────╯
-╰──────────────────╯╭─up shop───────────────── ✓ 0:41 ─────╮
-╭─[3]─Img - Vol - ─╮│create network shop_default: done     │
-│Alpine 3.22 amd64…││create instance shop-web-1: done      ▐
-│Debian 13 amd64  …││start instance shop-web-1: done       ▐
+╭─[0]─Remotes──────╮╭─Info - Logs - Config - Env - Top─────╮
+│* fake            ││Remote:       fake                    ▐
+│                  ││Project:      default                 ▐
+╰──────────────────╯│Name:         a-name-long-enough-to-be│
+╭─[1]─Instances────╮│-cut-off                              │
+│a-name-long-enoug…││Status:       running                 │
+╰──────────────────╯│Type:         container               │
+╭─[2]─Snapshots (a─╮╰──────────────────────────────────────╯
+│                  │╭─up shop───────────────── ✓ 0:41 ─────╮
+╰──────────────────╯│create network shop_default: done     │
+╭─[3]─Img - Vol - ─╮│create instance shop-web-1: done      ▐
+│Alpine 3.22 amd64…││start instance shop-web-1: done       ▐
 ╰──────────────────╯╰──────────────────────────────────────╯
 PgUp/PgDn: scroll, q: Incus v7.4 (fake/all projects) ●  test

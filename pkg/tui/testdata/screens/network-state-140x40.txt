@@ -1,23 +1,27 @@
-╭─[1]─Instances───────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││State:          up                                                                         │
-│web                              running   c…││Type:           broadcast                                                                  │
-│db                               stopped   c…││MAC address:    10:66:6a:00:00:01                                                          │
+╭─[0]─Remotes─────────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
+│* fake                                       ││State:          up                                                                         │
+│                                             ││Type:           broadcast                                                                  │
+│                                             ││MAC address:    10:66:6a:00:00:01                                                          │
 │                                             ││MTU:            1500                                                                       │
 │                                             ││                                                                                           │
 │                                             ││IP addresses:                                                                              │
 │                                             ││  inet:  192.0.2.1/24 (global)                                                             │
 │                                             ││                                                                                           │
-│                                             ││Network usage:                                                                             │
-│                                             ││  Received:       2.00KiB (20 packets)                                                     │
-│                                             ││  Sent:           1.00KiB (10 packets)                                                     │
-╰─────────────────────────────────────────────╯│                                                                                           │
-╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│Bridge:                                                                                    │
+╰─────────────────────────────────────────────╯│Network usage:                                                                             │
+╭─[1]─Instances───────────────────────────────╮│  Received:       2.00KiB (20 packets)                                                     │
+│a-name-long-enough-to-be-cut-off running   c…││  Sent:           1.00KiB (10 packets)                                                     │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││Bridge:                                                                                    │
 │                                             ││  ID:             8000.10666a000001                                                        │
 │                                             ││  STP:            false                                                                    │
 │                                             ││  VLAN filtering: false                                                                    │
 │                                             ││  Ports:                                                                                   │
 │                                             ││    veth10  web (eth0)                                                                     │
-│                                             ││    veth99                                                                                 │
+╰─────────────────────────────────────────────╯│    veth99                                                                                 │
+╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
@@ -26,10 +30,6 @@
 ╰─────────────────────────────────────────────╯│                                                                                           │
 ╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │incusbr0 bridge managed 0                    ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │

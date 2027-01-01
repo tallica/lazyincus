@@ -1,35 +1,35 @@
-╭─[1]─Instances───────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││On the network:         isolate                                                            │
-│web                              running   c…││Unmatched ingress:      reject (default)                                                   │
-│db                               stopped   c…││Unmatched egress:       allow                                                              │
+╭─[0]─Remotes─────────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
+│* fake                                       ││On the network:         isolate                                                            │
+│                                             ││Unmatched ingress:      reject (default)                                                   │
+│                                             ││Unmatched egress:       allow                                                              │
 │                                             ││                                                                                           │
 │                                             ││On single NICs:                                                                            │
 │                                             ││  web (eth0) web-only                                                                      │
 │                                             ││                                                                                           │
 │                                             ││── isolate ────────────────────────────────────────────────────────────────────────────────│
-│                                             ││Keep the stack to itself                                                                   │
-│                                             ││                                                                                           │
-│                                             ││Ingress:                                                                                   │
-╰─────────────────────────────────────────────╯│ACTION SOURCE     DESTINATION PROTOCOL PORT   STATE                                        │
-╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│reject 10.0.0.0/8 any         any             enabled                                      │
+╰─────────────────────────────────────────────╯│Keep the stack to itself                                                                   │
+╭─[1]─Instances───────────────────────────────╮│                                                                                           │
+│a-name-long-enough-to-be-cut-off running   c…││Ingress:                                                                                   │
+│web                              running   c…││ACTION SOURCE     DESTINATION PROTOCOL PORT   STATE                                        │
+│db                               stopped   c…││reject 10.0.0.0/8 any         any             enabled                                      │
 │                                             ││allow  any        any         tcp      80,443 logged                                       │
 │                                             ││                                                                                           │
 │                                             ││Egress:                                                                                    │
 │                                             ││ACTION SOURCE DESTINATION PROTOCOL PORT STATE                                              │
 │                                             ││drop   any    192.0.2.53  udp      53   disabled                                           │
-│                                             ││                                                                                           │
-│                                             ││── web-only ───────────────────────────────────────────────────────────────────────────────│
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│── web-only ───────────────────────────────────────────────────────────────────────────────│
 │                                             ││                                                                                           │
 │                                             ││Ingress:                                                                                   │
 │                                             ││ACTION SOURCE DESTINATION PROTOCOL PORT STATE                                              │
 │                                             ││allow  any    any         tcp      80   enabled                                            │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
 ╰─────────────────────────────────────────────╯│                                                                                           │
 ╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │incusbr0 bridge managed 0                    ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │

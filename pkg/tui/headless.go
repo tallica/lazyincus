@@ -21,7 +21,14 @@ func NewHeadless(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr
 
 // headless turns off what would run behind the caller's back.
 func headless(m *Model) *Model {
-	m.after = func(time.Duration, tea.Msg) tea.Cmd { return nil }
+	// Of the timers only the Remotes cursor's runs, at once: a switch waits on it.
+	m.after = func(_ time.Duration, msg tea.Msg) tea.Cmd {
+		if _, ok := msg.(remoteSettledMsg); ok {
+			return func() tea.Msg { return msg }
+		}
+
+		return nil
+	}
 	m.streamEvents = false
 	m.runTask = runTaskHere
 	m.checkUpstreams = func(context.Context, []commands.UpstreamTarget) map[string]commands.UpstreamStatus { return nil }

@@ -183,8 +183,6 @@ func (m *Model) stackPause(stack *commands.ComposeStack) tea.Cmd {
 	switch {
 	case stack.StatusErr != nil:
 		m.openError(stack.StatusErr.Error())
-	case stack.StatusPending:
-		m.openError(fmt.Sprintf(m.tr.ConnectingTo, stack.Remote))
 	case stack.Status() == commands.ServiceNone:
 		m.openError(m.tr.StackNotRunning)
 	default:

@@ -53,8 +53,7 @@ func (m *Model) pollers() tea.Cmd {
 // once a minute rather than every tick.
 func (m *Model) slowPoll(kind refreshKind) tea.Cmd {
 	next := m.tick(resourcesPollInterval, slowPollMsg{kind})
-	// The session's stream says nothing of another remote's stacks.
-	if m.eventsLive && (kind != refreshStacks || !m.stacksElsewhere) && time.Since(m.polledAt[kind]) < watchedPollInterval {
+	if m.eventsLive && time.Since(m.polledAt[kind]) < watchedPollInterval {
 		return next
 	}
 	if m.awaySkips(m.polledAt[kind]) {
@@ -167,6 +166,7 @@ func (m *Model) reloadConfig() error {
 	}
 
 	m.applyTheme()
+	m.rerenderRemotes()
 	m.rerenderInstances()
 	// Main's task captured the config it started with.
 	m.mainTask.key = ""

@@ -83,6 +83,16 @@ func (m *Model) bindings() []*binding {
 	)
 	bindings = append(bindings, m.menuBindings()...)
 	bindings = append(bindings,
+		&binding{view: remotesView, key: "y", description: m.tr.Copy, handler: onRemoteRow((*Model).remoteCopy)},
+	)
+	// On Remotes, right (and l) enters the main panel, whose own arrows
+	// then walk its tabs (mainArrow); left (and h) keeps the global
+	// previous-list. Undescribed, like main's own arrows, so the menus
+	// keep [ and ] alone.
+	for _, key := range []string{"right", "l"} {
+		bindings = append(bindings, &binding{view: remotesView, key: key, noSelection: true, handler: do((*Model).enterMain)})
+	}
+	bindings = append(bindings,
 		&binding{view: instancesView, key: "S", description: m.tr.Start, mutates: true, handler: onInstance((*Model).instanceStart)},
 		&binding{view: instancesView, key: "s", description: m.tr.Stop, mutates: true, handler: onInstance((*Model).instanceStop)},
 		&binding{view: instancesView, key: "r", description: m.tr.Restart, mutates: true, handler: onInstance((*Model).instanceRestart)},
@@ -136,7 +146,6 @@ func (m *Model) bindings() []*binding {
 		&binding{view: stacksView, key: "D", description: m.tr.RemoveStack, handler: onStackRow((*Model).stackRemove)},
 		&binding{view: stacksView, key: "e", description: m.tr.EditStack, handler: onStackRow((*Model).stackEdit)},
 		&binding{view: stacksView, key: "c", description: m.tr.EditComposeFile, handler: onStackRow((*Model).stackEditCompose)},
-		&binding{view: stacksView, key: "space", description: m.tr.SwitchToStackRemote, handler: onStackRow((*Model).stackSwitchRemote)},
 		&binding{view: stacksView, key: "u", description: m.tr.ComposeUp, mutates: true, handler: onStackTarget(composeUp)},
 		&binding{view: stacksView, key: "d", description: m.tr.ComposeDown, mutates: true, handler: onStackTarget(composeDownMenu)},
 		&binding{view: stacksView, key: "U", description: m.tr.ComposeRecreate, mutates: true, handler: onStackTarget(composeRecreateMenu)},
@@ -155,10 +164,10 @@ func (m *Model) bindings() []*binding {
 		&binding{view: stacksView, key: ";", description: m.tr.TypedComposeCommand, mutates: true, handler: onStackTarget(typedComposeCommand)},
 		&binding{view: mainView, key: "esc", description: m.tr.Return, noSelection: true, handler: do((*Model).exitMain)},
 		&binding{view: mainView, key: "/", description: m.tr.LcSearch, noSelection: true, handler: do((*Model).openSearch)},
-		&binding{view: mainView, key: "left", handler: scrollStep((*pane).scrollLeft)},
-		&binding{view: mainView, key: "right", handler: scrollStep((*pane).scrollRight)},
-		&binding{view: mainView, key: "h", handler: scrollStep((*pane).scrollLeft)},
-		&binding{view: mainView, key: "l", handler: scrollStep((*pane).scrollRight)},
+		&binding{view: mainView, key: "left", handler: do(func(m *Model) { m.mainArrow(-1) })},
+		&binding{view: mainView, key: "right", handler: do(func(m *Model) { m.mainArrow(1) })},
+		&binding{view: mainView, key: "h", handler: do(func(m *Model) { m.mainArrow(-1) })},
+		&binding{view: mainView, key: "l", handler: do(func(m *Model) { m.mainArrow(1) })},
 		&binding{view: filterView, key: "enter", handler: (*Model).commitFilter},
 		&binding{view: filterView, key: "esc", handler: do((*Model).escapeFilterPrompt)},
 		&binding{view: filterView, key: "up", handler: do(func(m *Model) { m.moveFilteredSelection(-1) })},
@@ -196,7 +205,7 @@ func (m *Model) bindings() []*binding {
 
 	for index, window := range m.windowNames() {
 		bindings = append(bindings, &binding{
-			key:         fmt.Sprintf("%d", index+1),
+			key:         fmt.Sprintf("%d", index),
 			description: m.focusPanelDescription(m.windowTitle(window)),
 			handler:     do(func(m *Model) { m.goToWindow(window) }),
 		})

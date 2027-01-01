@@ -41,23 +41,38 @@ func (m *Model) switchRemoteMenu() tea.Cmd {
 // go of the remote the panels are on: a remote that doesn't answer leaves
 // everything where it was.
 func (m *Model) switchToRemote(name string) tea.Cmd {
-	return m.switchToRemoteThen(name, func() tea.Cmd { return nil })
+	return m.switchToRemoteOr(name, func(err error) {
+		m.selectRemoteRow(m.incus.RemoteName())
+		m.openError(err.Error())
+	})
 }
 
-// switchToRemoteThen is switchToRemote, then run once the panels are on the
-// remote - straight away when they already are. A project the panels are
-// scoped to stays, if the remote has one by that name.
-func (m *Model) switchToRemoteThen(name string, then func() tea.Cmd) tea.Cmd {
+// switchToRemoteOr is switchToRemote with failed told why it didn't work. A
+// project the panels are scoped to stays, if the remote has one by that name.
+func (m *Model) switchToRemoteOr(name string, failed func(error)) tea.Cmd {
 	if name == m.incus.RemoteName() {
-		return then()
+		m.cancelRemoteSwitch()
+		m.selectRemoteRow(name)
+		return nil
 	}
+
+	m.failedRemote, m.failedRemoteErr = "", nil
+	m.remoteSwitchSeq++
+	seq := m.remoteSwitchSeq
+	m.switchingRemote = name
+	m.selectRemoteRow(name)
 
 	project := ""
 	if !m.incus.IsAllProjects() {
 		project = m.incus.ProjectName()
 	}
 
-	var command *commands.IncusCommand
+	var (
+		command    *commands.IncusCommand
+		stacksHere bool
+	)
+
+	cfg, src, compose := m.cfg, m.sources(), m.composeAvailable
 
 	return m.withWaitingStatusThen(m.tr.ConnectingStatus, func() error {
 		var err error
@@ -73,32 +88,55 @@ func (m *Model) switchToRemoteThen(name string, then func() tea.Cmd) tea.Cmd {
 			}
 		}
 
+		// Here rather than in moveToRemote: it can run incus-compose.
+		if compose && command.SupportsOCI() {
+			state, err := cfg.LoadAppState()
+			stacksHere = err == nil && src.stacksSavedOn(state.Stacks, name)
+		}
+
 		return nil
 	}, func(err error) tea.Cmd {
+		if seq != m.remoteSwitchSeq {
+			return nil
+		}
+		m.switchingRemote = ""
+
 		if err != nil {
-			m.openError(err.Error())
+			failed(err)
 			return nil
 		}
 
-		m.queue(m.moveToRemote(name, command, project))
-		m.queue(then())
+		m.queue(m.moveToRemote(name, command, project, stacksHere))
 
 		return nil
 	})
 }
 
 // moveToRemote puts every panel on command's remote, scoped to project, or
-// to every project when that's empty.
-func (m *Model) moveToRemote(name string, command *commands.IncusCommand, project string) tea.Cmd {
+// to every project when that's empty. stacksHere is whether a stack is saved
+// there, which the stacks read then confirms.
+func (m *Model) moveToRemote(name string, command *commands.IncusCommand, project string, stacksHere bool) tea.Cmd {
+	m.remoteSwitchSeq++
+	m.switchingRemote = ""
+	m.failedRemote, m.failedRemoteErr = "", nil
+
 	m.incus.UseRemote(command)
 	if project != "" {
 		m.incus.UseProject(project)
 	}
 
-	// From the stacks already listed, rather than once every panel has been
-	// read again from the new remote; the stacks read then confirms it.
+	m.selectRemoteRow(name)
+	m.rerenderRemotes()
+
+	m.stacks.items, m.selectedStack = nil, nil
+	if p := m.panelNamed(stacksView); p != nil {
+		p.awaiting = m.tr.Loading
+		p.rowsWidth = -1
+		p.cells, p.shown = nil, nil
+	}
+
 	if !m.composeUnavailable() {
-		m.stacksHere = m.sources().stacksHereIn(m.stacks.items)
+		m.stacksHere = stacksHere
 	}
 	m.landOffStacks()
 	m.leaveHiddenView()
@@ -199,9 +237,9 @@ func (m *Model) switchToProject(name string) tea.Cmd {
 // so the next refresh can't match new items against stale ones by key, and
 // reads everything again.
 func (m *Model) reloadAfterScopeChange() tea.Cmd {
-	// The stacks are directories, which the read below lists again.
+	// Remotes are the CLI's, and stacks are directories read again below.
 	for _, p := range m.panels {
-		if p.name != stacksView {
+		if p.name != remotesView && p.name != stacksView {
 			p.awaiting = m.tr.Loading
 			p.rowsWidth = -1
 			p.cells, p.shown = nil, nil

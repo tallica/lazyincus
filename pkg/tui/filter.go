@@ -190,8 +190,11 @@ func (m *Model) escapeFilterPrompt() {
 		return
 	}
 
-	search, view := m.filter.search, m.searchView()
+	search, view, panel := m.filter.search, m.searchView(), m.filter.panel
 	m.clearFilter()
+	if panel == remotesView {
+		m.selectRemoteRow(m.incus.RemoteName())
+	}
 
 	if search {
 		m.leaveSearchPrompt(view)

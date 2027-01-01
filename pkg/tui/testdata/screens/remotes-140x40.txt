@@ -1,0 +1,40 @@
+╭─[0]─Remotes─────────────────────────────────╮╭─Info - Top - Monitor - Storage Pools──────────────────────────────────────────────────────╮
+│  down                                       ││Name:         fake                                                                         │
+│* fake                                       ││Default:      yes                                                                          │
+│  pve01                                      ││Status:       connected                                                                    │
+│                                             ││Version:      7.4                                                                          │
+│                                             ││Project:      all projects                                                                 │
+│                                             ││OCI images:   yes                                                                          │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[1]─Instances───────────────────────────────╮│                                                                                           │
+│a-name-long-enough-to-be-cut-off running   c…││                                                                                           │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[2]─Snapshots (a-name-long-enough-to-be-cut─╮│                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
+│Alpine 3.22 amd64 2 0123456789ab 3.00MiB  20…││                                                                                           │
+│Debian 13 amd64   0 fedcba987654 90.00MiB ne…││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────────────────────╯
+PgUp/PgDn: scroll, q: quit, x: menu, ← → ↑ ↓: navigate                                                Incus v7.4 (fake/all projects) ●  test

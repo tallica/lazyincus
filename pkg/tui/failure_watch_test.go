@@ -252,8 +252,8 @@ func failedStart(t *testing.T, c failedStartCase) {
 		require.Equal(t, c.project == "", m.eventsCover("default"))
 	}
 	if c.remote != "" {
-		press(m, "1")
-		untilRemotes(t, m, func() bool { return len(m.serviceRows.items) == 1 })
+		press(m, "0", "j")
+		require.Len(t, m.serviceRows.items, 1)
 	}
 
 	failure := operationEvent(t, api.Operation{
@@ -297,11 +297,7 @@ func failedStart(t *testing.T, c failedStartCase) {
 		press(m, "S")
 	}
 
-	want := "Starting instance web: port 53 is taken"
-	if c.remote != "" {
-		want = "Starting instance web on " + c.remote + ": port 53 is taken"
-	}
-	assert.Contains(t, popupText(m), want)
+	assert.Contains(t, popupText(m), "Starting instance web: port 53 is taken")
 }
 
 // A command that fails with nothing failing on the daemon says so in a popup

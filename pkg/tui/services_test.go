@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -86,24 +85,8 @@ func TestAReplicatedServiceListsItsReplicas(t *testing.T) {
 	assert.Equal(t, "web/web-2", m.serviceRows.selected().Key())
 }
 
-// A stack on a remote that isn't answering empties the list, with a note
-// saying so, and says why in main.
-func TestAStackOnAnUnreachableRemoteHasNoServices(t *testing.T) {
-	unreachable := testStack(t, t.TempDir(), "shop", "api")
-	unreachable.Remote = "down"
-
-	m := start(t, options{compose: true, savedStacks: []*commands.ComposeStack{unreachable}}, 140, 40)
-
-	untilRemotes(t, m, func() bool { return m.stacks.items[0].StatusErr != nil })
-	run(m, refresh(m.fetchServices(nil)))
-	assert.Equal(t, fmt.Sprintf(m.tr.CannotReachRemote, "down"), m.servicesNote)
-	assert.Equal(t, []string{m.servicesNote}, rowsOf(m, "services"))
-	assert.Contains(t, m.panelNamed("services").empty, "no answer")
-	assert.Empty(t, m.popups)
-}
-
-// A stack elsewhere lists that remote's services, and Services says where.
-func TestAStackPinnedToARemoteHasItsServices(t *testing.T) {
+// A stack pinned to another remote shows its services once the session switches to that remote.
+func TestAStackPinnedToARemoteShowsItsServicesOnSwitch(t *testing.T) {
 	pinned := testStack(t, t.TempDir(), "shop", "api")
 	pinned.Remote = "pve01"
 	pve01 := incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("shop", "api-1", "api")}})
@@ -113,16 +96,18 @@ func TestAStackPinnedToARemoteHasItsServices(t *testing.T) {
 		server: incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("shop", "web", "api")}}),
 	}, 140, 40)
 
-	untilRemotes(t, m, func() bool { return len(m.serviceRows.items) > 0 })
-	assert.Equal(t, "Services (shop on pve01)", m.servicesTitle())
+	assert.Empty(t, m.stacks.items)
+	assert.Empty(t, m.serviceRows.items)
+	assert.Contains(t, instanceNames(m), "web")
+
+	press(m, "0", "j")
+	require.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Equal(t, "Services (shop)", m.servicesTitle())
 	assert.Equal(t, []string{"shop/api"}, serviceNames(m))
 
 	instance := m.serviceRows.items[0].Service.Instances[0]
 	assert.Equal(t, "api-1", instance.Name)
 	assert.Equal(t, "pve01", instance.Remote)
-
-	// The session's own instance of that project stays standalone.
-	assert.Contains(t, instanceNames(m), "web")
 }
 
 // Snapshots follows a service's row - every replica's - and a replica's.
