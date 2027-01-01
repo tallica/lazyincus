@@ -21,7 +21,7 @@ import (
 )
 
 // IncusCommand is the app's way into one Incus remote: the session's, or
-// another a stack is on.
+// another the session has been on.
 type IncusCommand struct {
 	Log       *zerolog.Logger
 	OSCommand *OSCommand
@@ -52,7 +52,7 @@ type IncusCommand struct {
 	runtimes instanceRuntimes
 
 	// cliCfg is the CLI config the client came from, which connects to the
-	// other remotes a stack can be pinned to. Nil for incustest's.
+	// other remotes. Nil for incustest's.
 	cliCfg *cliconfig.Config
 }
 
@@ -60,8 +60,8 @@ type IncusCommand struct {
 // leaves to the OS - a minute or more on a remote that has gone away.
 const dialTimeout = 5 * time.Second
 
-// connectTimeout is the same bound for connecting at all - at startup, on
-// `R`, or to a stack's remote. cliconfig calls
+// connectTimeout is the same bound for connecting at all - at startup, or
+// switching remote. cliconfig calls
 // GetServer() before handing back a client, so that first request is made
 // on a transport we don't have yet, and the call is the only thing left to
 // bound.
@@ -101,6 +101,54 @@ func (c *IncusCommand) IsInstanceRemote(name string) bool {
 	remote, ok := c.cliCfg.Remotes[name]
 
 	return ok && !remote.Public && remote.Protocol == "incus"
+}
+
+// Remote is one of the incus CLI's instance remotes.
+type Remote struct {
+	Name     string
+	Addr     string
+	AuthType string
+	Default  bool
+}
+
+// InstanceRemotes are the CLI's remotes that hold instances, in name order,
+// or c's own remote alone when there is no CLI config.
+func (c *IncusCommand) InstanceRemotes() []*Remote {
+	if c.cliCfg == nil {
+		return []*Remote{{Name: c.RemoteName(), Addr: c.RemoteURL(), Default: true}}
+	}
+
+	remotes := []*Remote{}
+
+	for name, remote := range c.cliCfg.Remotes {
+		if c.IsInstanceRemote(name) {
+			remotes = append(remotes, &Remote{
+				Name:     name,
+				Addr:     remoteAddr(remote),
+				AuthType: remote.AuthType,
+				Default:  name == c.cliCfg.DefaultRemote,
+			})
+		}
+	}
+
+	if name := c.RemoteName(); name != "" && !slices.ContainsFunc(remotes, func(r *Remote) bool { return r.Name == name }) {
+		remotes = append(remotes, &Remote{Name: name, Addr: c.RemoteURL()})
+	}
+
+	sort.Slice(remotes, func(i, j int) bool { return remotes[i].Name < remotes[j].Name })
+
+	return remotes
+}
+
+func remoteAddr(remote cliconfig.Remote) string {
+	if remote.LastWorkingAddr != "" {
+		return remote.LastWorkingAddr
+	}
+	if len(remote.Addrs) > 0 {
+		return remote.Addrs[0]
+	}
+
+	return ""
 }
 
 // InstanceRemoteNames is every remote IsInstanceRemote takes, in name
@@ -308,11 +356,38 @@ func (c *IncusCommand) SupportsOCI() bool {
 	return !c.noOCI
 }
 
+// RemoteURL is where the client is connected, empty when it didn't say.
+func (c *IncusCommand) RemoteURL() string {
+	return clientURL(c.Client())
+}
+
 // PublishHost is where a port the daemon's host publishes is reached from
 // here - the remote's own host - or empty when its URL doesn't say: a unix
 // socket, or loopback, which is a tunnel to the API alone.
 func (c *IncusCommand) PublishHost() string {
-	return publishHost(clientURL(c.Client()))
+	return publishHost(c.RemoteURL())
+}
+
+// CloneConnection is an independent IncusCommand over c's current server
+// connection, so UseRemote on c leaves the clone pointing at the original.
+func (c *IncusCommand) CloneConnection() *IncusCommand {
+	scope := c.scope()
+
+	return &IncusCommand{
+		Log:           c.Log,
+		OSCommand:     c.OSCommand,
+		Config:        c.Config,
+		base:          scope.base,
+		client:        scope.client,
+		unscoped:      c.unscopedClient(),
+		projectName:   scope.project,
+		allProjects:   true,
+		remoteName:    c.RemoteName(),
+		serverVersion: c.ServerVersion(),
+		noOCI:         !c.SupportsOCI(),
+		connected:     c.IsConnected(),
+		cliCfg:        c.cliCfg,
+	}
 }
 
 // UseRemote moves c onto other's connection, listing every project there:

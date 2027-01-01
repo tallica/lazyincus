@@ -21,6 +21,10 @@ func (m *Model) openPaletteKey() {
 
 // openPalette: scoped to item, only view's actions on it.
 func (m *Model) openPalette(view, item string) {
+	m.openPaletteItems(item, m.paletteItems(view, item != ""))
+}
+
+func (m *Model) openPaletteItems(item string, items []*menuItem) {
 	m.takeFilterPrompt()
 
 	title, hint := m.tr.CommandPaletteTitle, m.tr.CommandPaletteHint
@@ -28,7 +32,7 @@ func (m *Model) openPalette(view, item string) {
 		title, hint = fmt.Sprintf("%s: %s", title, item), m.tr.CommandPaletteItemHint
 	}
 
-	m.openMenu(menuOptions{title: title, subtitle: hint, items: m.paletteItems(view, item != ""), hideCancel: true})
+	m.openMenu(menuOptions{title: title, subtitle: hint, items: items, hideCancel: true})
 }
 
 // takeFilterPrompt is for a menu filtered as typed, from a list's filter or a search.
@@ -207,6 +211,9 @@ func (m *Model) paletteItems(view string, scoped bool) []*menuItem {
 				m.focusView(p.name)
 				return true
 			})
+			if p.name == remotesView {
+				m.remotePaletteItem(items[len(items)-1], entry.name)
+			}
 		}
 	}
 
@@ -233,6 +240,10 @@ type paletteEntry struct {
 // paletteSources is a source for each panel.
 func (m *Model) paletteSources() map[string]paletteSource {
 	return map[string]paletteSource{
+		remotesView: m.sourceOf(m.panelNamed(remotesView),
+			m.remoteList.keyOf,
+			func(item int) string { return m.remoteList.items[item].Name },
+			func(item int) string { return m.remoteList.items[item].Addr }),
 		stacksView: m.sourceOf(m.panelNamed(stacksView),
 			m.stacks.keyOf,
 			func(item int) string { return m.onRemote(m.stacks.items[item].Name, m.stacks.items[item].Remote) }, nil),

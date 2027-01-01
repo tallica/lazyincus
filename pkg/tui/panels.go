@@ -52,7 +52,9 @@ type mainTab struct {
 	key   string
 	title string
 	// task makes, on the loop, the task that writes the tab off it.
-	task       func() mainTaskFunc
+	task func() mainTaskFunc
+	// itemKey stands in for the panel's, for a tab that outlives some of the item's changes.
+	itemKey    func() string
 	wrap       bool
 	autoscroll bool
 }
@@ -231,6 +233,7 @@ func (p *panel) selectRow(row, rows int) {
 }
 
 const (
+	remotesView   = "remotes"
 	stacksView    = "stacks"
 	servicesView  = "services"
 	instancesView = "instances"
@@ -254,13 +257,17 @@ func (m *Model) newPanels() []*panel {
 
 	panels := []*panel{
 		{
+			name: remotesView, title: static(tr.RemotesTitle), empty: tr.NoRemotes,
+			flex: m.remoteFlex, mainTabs: m.remoteMainTabs, itemKey: m.remoteList.itemKey,
+		},
+		{
 			name: stacksView, title: static(tr.StacksTitle), hidden: m.composeUnavailable, empty: tr.NoStacks,
 			mainTabs: m.stackMainTabs, itemKey: m.stacks.itemKey,
 			project: m.stacks.selectedProject,
 		},
 		{
 			name: servicesView, title: m.servicesTitle, hidden: m.composeUnavailable, empty: tr.NoStackSelected,
-			mainTabs: m.serviceMainTabs, itemKey: m.serviceRows.itemKey, flex: m.serviceFlex, note: func() string { return m.servicesNote },
+			mainTabs: m.serviceMainTabs, itemKey: m.serviceRows.itemKey, flex: m.serviceFlex,
 			project: m.serviceRows.selectedProject,
 		},
 		{
@@ -312,6 +319,8 @@ func (m *Model) newPanels() []*panel {
 		p.awaiting = tr.Loading
 
 		switch p.name {
+		case remotesView:
+			m.remoteList = m.newRemotes(p)
 		case stacksView:
 			m.stacks = m.newStacks(p)
 		case backupsView:

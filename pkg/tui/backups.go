@@ -78,15 +78,7 @@ func (m *Model) fetchBackups() fetch {
 	}
 
 	return func() (func(), error) {
-		command, err := src.commandFor(stack.Remote)
-		if err == nil && !src.onSessionRemote(stack.Remote) {
-			err = src.remotes.remoteStatusErr(stack.Remote)
-		}
-
-		var backups []*commands.ComposeBackup
-		if err == nil {
-			backups, err = src.loadBackups(command, stack.Dir)
-		}
+		backups, err := src.loadBackups(src.incus, stack.Dir)
 
 		empty := src.tr.NoBackups
 		if err != nil {

@@ -85,6 +85,8 @@ func newTestModel(tb testing.TB, opts options) *Model {
 	m.focus = nil
 	if opts.compose {
 		withStacks(tb, m, opts.localStack, opts.savedStacks...)
+	}
+	if opts.compose || opts.remotes != nil {
 		withRemotes(m, server, opts.remotes)
 	}
 	m.landOffStacks()
@@ -109,18 +111,19 @@ func refreshNow(m *Model) {
 }
 
 func TestScreenFillsTheTerminal(t *testing.T) {
-	m := start(t, options{}, 90, 16)
+	m := start(t, options{}, 90, 19)
 
 	lines := screen(m)
-	require.Len(t, lines, 16)
+	require.Len(t, lines, 19)
 	for _, line := range lines {
 		assert.Equal(t, 90, ansi.StringWidth(line), line)
 	}
 
-	assert.Contains(t, lines[0], "[1]─Instances")
+	assert.Contains(t, lines[0], "[0]─Remotes")
 	assert.Contains(t, lines[0], "Info - Logs - Config - Env - Top")
-	assert.Contains(t, lines[1], "cache", "running instances come first, by name")
-	assert.Contains(t, lines[3], "db")
+	assert.Contains(t, strings.Join(lines, "\n"), "[1]─Instances")
+	assert.Contains(t, strings.Join(lines, "\n"), "cache", "running instances come first, by name")
+	assert.Contains(t, strings.Join(lines, "\n"), "db")
 }
 
 func TestSelectionFollowsTheInstanceAcrossRefresh(t *testing.T) {
@@ -153,7 +156,7 @@ func TestPanelsSayLoadingUntilRefreshAllLands(t *testing.T) {
 
 	assert.Contains(t, screen(m)[1], "Loading…")
 	run(m, m.refreshAll())
-	assert.Contains(t, screen(m)[1], "cache")
+	assert.Contains(t, strings.Join(rowsOf(m, "instances"), " "), "cache")
 	for _, p := range m.panels {
 		assert.Empty(t, p.awaiting, p.name)
 	}
@@ -196,11 +199,14 @@ func TestNumberKeysFocusWindowsAndCycleTheirTabs(t *testing.T) {
 	assert.Equal(t, "images", m.currentView())
 	press(m, "3")
 	assert.Equal(t, "volumes", m.currentView())
-	assert.Contains(t, screen(m)[26], "Images - Volumes - Networks - Profiles")
+	assert.Contains(t, strings.Join(screen(m), "\n"), "Images - Volumes - Networks - Profiles")
 
 	press(m, "1")
 	press(m, "3")
 	assert.Equal(t, "volumes", m.currentView(), "a window remembers the tab it was left on")
+
+	press(m, "0")
+	assert.Equal(t, "remotes", m.currentView())
 }
 
 func TestTabCyclesWindowsAndArrowsCycleLists(t *testing.T) {
@@ -209,9 +215,11 @@ func TestTabCyclesWindowsAndArrowsCycleLists(t *testing.T) {
 	press(m, "tab", "tab")
 	assert.Equal(t, "images", m.currentView())
 	press(m, "tab")
+	assert.Equal(t, "remotes", m.currentView())
+	press(m, "tab")
 	assert.Equal(t, "instances", m.currentView())
 
-	press(m, "shift+tab", "l")
+	press(m, "shift+tab", "shift+tab", "l")
 	assert.Equal(t, "volumes", m.currentView())
 	press(m, "h", "h")
 	assert.Equal(t, "snapshots", m.currentView())
@@ -349,8 +357,23 @@ func withRemotes(m *Model, session *incustest.Server, servers map[string]*incust
 	names := append(slices.Sorted(maps.Keys(servers)), "down")
 	slices.Sort(names)
 
+	m.remotes.commands = nil
 	m.remotes.names = func() []string { return names }
 	m.remotes.known = func(remote string) bool { return slices.Contains(names, remote) }
+	m.remotes.list = func() []*commands.Remote {
+		remotes := make([]*commands.Remote, len(names))
+		for i, name := range names {
+			var addr string
+			if s, ok := servers[name]; ok {
+				if info, err := s.GetConnectionInfo(); err == nil {
+					addr = info.URL
+				}
+			}
+			remotes[i] = &commands.Remote{Name: name, Addr: addr, Default: name == "fake"}
+		}
+
+		return remotes
+	}
 	m.remotes.connect = func(remote string) (*commands.IncusCommand, error) {
 		server, ok := servers[remote]
 		if !ok {

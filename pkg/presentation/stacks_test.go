@@ -23,7 +23,7 @@ func TestStackImageMarker(t *testing.T) {
 	stack.Statuses = map[string][]string{"web": {"Running"}}
 	stack.Hashes = map[string][]string{"web": {"v1:old"}}
 	row := func() []string {
-		return lo.Map(GetStackDisplayStrings(&config.GuiConfig{}, stack, "", nil, updates)[:2],
+		return lo.Map(GetStackDisplayStrings(&config.GuiConfig{}, stack, "", updates)[:2],
 			func(cell string, _ int) string { return utils.Decolorise(cell) })
 	}
 
@@ -49,8 +49,8 @@ func TestGetStackDisplayStringsChanged(t *testing.T) {
 		Hashes:   map[string][]string{"web": {"v1:new"}},
 	}
 
-	assert.Equal(t, []string{"web", "running", "/srv/web"}, GetStackDisplayStrings(&config.GuiConfig{}, stack, "/home", nil, nil))
+	assert.Equal(t, []string{"web", "running", "/srv/web"}, GetStackDisplayStrings(&config.GuiConfig{}, stack, "/home", nil))
 
 	stack.Hashes["web"] = []string{"v1:old"}
-	assert.Equal(t, []string{"web", "running ↻", "/srv/web"}, GetStackDisplayStrings(&config.GuiConfig{}, stack, "/home", nil, nil))
+	assert.Equal(t, []string{"web", "running ↻", "/srv/web"}, GetStackDisplayStrings(&config.GuiConfig{}, stack, "/home", nil))
 }

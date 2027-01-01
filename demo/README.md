@@ -185,8 +185,8 @@ one line a key:
 
 ```sh
 chapter "Two remotes"                       # a title card
-key s -- "stop… the prompt names the remote"   # tmux key names, then the caption
-type_text "site-b:~/lzi-edge" "…pinned to a remote"
+key s -- "stop the cache service…"          # tmux key names, then the caption
+type_text "~/lzi-edge" "…its directory"
 back_from_shell                             # wait for a subprocess, then return
 wait_state lzi-demo beta STOPPED            # wait for the daemon
 ```

@@ -14,18 +14,20 @@ STACK_PROJECT=lzi-stack
 cp -R "$HERE/lzi-stack" "$HERE/lzi-edge" "$DEMO_HOME/"
 demo_home "$REMOTE_A" "$REMOTE_B"
 
-# Both stacks pinned to their remote, saved as `a` would: no local stack, as
-# lazyincus starts outside one, so a switch moves the * and nothing else.
+# The first stack saved for its remote as `a` would; the recording adds the other.
 printf 'stacks:\n  - %s:%s/lzi-stack\n' "$REMOTE_A" "$DEMO_HOME" >"$CFG/state.yml"
 
 project_steps=$(project_steps "$DEMO_PROJECT")
-# The Remotes menu lists the instance remotes by name, from its first row.
-remote_steps=$(INCUS_CONF=$DEMO_HOME/incus incus remote list -f csv -c npP |
-  awk -F, '$2 == "incus" && $3 == "NO" { sub(/ \(current\)/, "", $1); print $1 }' |
-  LC_ALL=C sort | grep -nx "$REMOTE_B" | cut -d: -f1)
-remote_steps=$((remote_steps - 1))
-# Stacks lists each remote's together, by name: from lzi-edge to lzi-stack.
-to_stack_a=j; [[ $REMOTE_A < $REMOTE_B ]] && to_stack_a=k
+# The Remotes panel and R's menu list the instance remotes by name, `local` always
+# among them, each starting on the session's.
+remote_row() {
+  INCUS_CONF=$DEMO_HOME/incus incus remote list -f csv -c npP |
+    awk -F, '$2 == "incus" && $3 == "NO" { sub(/ \(current\)/, "", $1); print $1 }' |
+    LC_ALL=C sort | grep -nx "$1" | cut -d: -f1
+}
+remote_steps=$(($(remote_row "$REMOTE_B") - $(remote_row "$REMOTE_A")))
+to_b=j to_a=k; ((remote_steps > 0)) || to_b=k to_a=j
+remote_steps=${remote_steps#-}
 
 start_app
 caption "lazyincus" "a terminal UI for Incus"
@@ -169,30 +171,29 @@ key u -- "bring it all up"; back_from_shell
 
 chapter "Two remotes"
 key R -- "the remotes menu"
-repeat j "$remote_steps" "…down to $REMOTE_B"
+repeat "$to_b" "$remote_steps" "…to $REMOTE_B"
 key Enter -- "no stack on $REMOTE_B: Stacks and Services fold away"
 sleep 3
 key 1 -- "focus Stacks and Instances folds instead"
 key a -- "add a stack…"
-type_text "$REMOTE_B:~/lzi-edge" "…pinned to a remote, the way incus names it"
-key Enter -- "a remote column, * on the one the screen is on"
+type_text "~/lzi-edge" "…its directory, saved for $REMOTE_B"
+key Enter -- "listed whenever $REMOTE_B is the active remote"
 sleep 3
 key Enter -- "every Info tab starts with where it lives"
 key Escape -- "back to the list"
 key 2 -- "its services"
 key Enter -- "remote, project, stack, service"
 key Escape -- "back to the list"
-key 1 -- "Stacks"
-key "$to_stack_a" -- "lzi-stack, still on $REMOTE_A"
-key 2 -- "its services, read from $REMOTE_A"
-key s -- "stop… the prompt names the remote"
-key y -- "…confirmed"; back_from_shell
-key S -- "start it"; back_from_shell
-key 1 -- "Stacks"
-key Space -- "switch the whole screen back to $REMOTE_A"
+key 0 -- "Remotes: what R lists, as a panel"
+key Right -- "the server itself: its details"
+key Right -- "its instances' usage, as incus top"
+key Right -- "its events, live"
+key Right -- "its storage pools"
+key Escape -- "back to the list"
+repeat "$to_a" "$remote_steps" "switch the whole screen back to $REMOTE_A"
 sleep 3
-key 3 -- "$REMOTE_A's instances"
-key 1 -- "the list stays put; * follows"
+key 1 -- "$REMOTE_A's stacks again"
+key 3 -- "and its instances"
 sleep 2
 
 chapter "Make it yours"

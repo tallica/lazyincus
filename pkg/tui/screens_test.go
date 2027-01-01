@@ -2,7 +2,6 @@ package tui
 
 import (
 	"maps"
-	"slices"
 	"strings"
 	"testing"
 
@@ -35,8 +34,12 @@ func TestScreens(t *testing.T) {
 	pinned := testStack(t, elsewhere, "shop", "api")
 	pinned.Remote = "pve01"
 
-	cases := append(make([]screenCase, 0, 25), []screenCase{
+	cases := append(make([]screenCase, 0, 26), []screenCase{
 		{golden: "normal-140x40", width: 140, height: 40},
+		{golden: "remotes-140x40", width: 140, height: 40, keys: []string{"0"}, opts: options{remotes: pve01()}},
+		{golden: "remotes-top-140x40", width: 140, height: 40, keys: []string{"0", "]"}, opts: options{server: topServer()}},
+		{golden: "remotes-monitor-140x40", width: 140, height: 40, keys: []string{"0", "]", "]"}, opts: options{server: topServer()}},
+		{golden: "remotes-storage-140x40", width: 140, height: 40, keys: []string{"0", "]", "]", "]"}, opts: options{server: topServer()}},
 		{golden: "half-140x40", width: 140, height: 40, keys: []string{"+"}},
 		{golden: "full-140x40", width: 140, height: 40, keys: []string{"+", "+"}},
 		{golden: "portrait-84x50", width: 84, height: 50},
@@ -96,11 +99,6 @@ func TestScreens(t *testing.T) {
 			}
 
 			m := start(t, tc.opts, tc.width, tc.height)
-			if tc.opts.compose {
-				untilRemotes(t, m, func() bool {
-					return !slices.ContainsFunc(m.stacks.items, func(stack *commands.ComposeStack) bool { return stack.StatusPending })
-				})
-			}
 			press(m, tc.keys...)
 			if tc.open != nil {
 				tc.open(m)
@@ -159,17 +157,61 @@ func pve01() map[string]*incustest.Server {
 	})}
 }
 
-// The arrows step through every list, the resources' included, and wrap.
+// topServer is a daemon with host resources, metrics and storage pools for
+// the Remotes panel's server-wide tabs.
+func topServer() *incustest.Server {
+	instance := func(name, status string) api.InstanceFull {
+		return api.InstanceFull{Instance: api.Instance{Name: name, Project: "default", Status: status, Type: "container"}}
+	}
+
+	return incustest.New(incustest.Server{
+		Version:   "7.4",
+		Instances: []api.InstanceFull{instance("db", "Stopped"), instance("web", "Running")},
+		Resources: &api.Resources{
+			CPU:    api.ResourcesCPU{Total: 8, Architecture: "x86_64"},
+			Memory: api.ResourcesMemory{Total: 16 << 30, Used: 4 << 30},
+			Load:   api.ResourcesLoad{Average1Min: 0.5, Average5Min: 0.4, Average10Min: 0.3},
+		},
+		Metrics: strings.Join([]string{
+			`incus_cpu_seconds_total{name="web",project="default",type="container",mode="user"} 12.5`,
+			`incus_cpu_seconds_total{name="web",project="default",type="container",mode="idle"} 100`,
+			`incus_memory_MemTotal_bytes{name="web",project="default",type="container"} 1073741824`,
+			`incus_memory_MemAvailable_bytes{name="web",project="default",type="container"} 536870912`,
+			`incus_procs_total{name="web",project="default",type="container"} 12`,
+		}, "\n"),
+		Pools: []api.StoragePool{
+			{Name: "default", Driver: "dir", Status: "Created"},
+			{Name: "fast", Driver: "zfs", Status: "Created"},
+		},
+		PoolSpace: map[string]api.ResourcesStoragePoolSpace{
+			"default": {Used: 1 << 30, Total: 4 << 30},
+		},
+	})
+}
+
+// The arrows step through every list, the resources' included; on Remotes,
+// right enters the main panel instead, and left off the list goes back.
 func TestArrowsStepThroughEveryList(t *testing.T) {
 	m := start(t, options{fixture: true}, 140, 40)
 
-	for _, want := range []string{"snapshots", "images", "volumes", "networks", "profiles", "instances"} {
+	for _, want := range []string{"snapshots", "images", "volumes", "networks", "profiles", "remotes"} {
 		press(m, "right")
 		assert.Equal(t, want, m.currentView())
 	}
 
+	// Remotes gives right to its main panel.
+	press(m, "right")
+	assert.Equal(t, mainView, m.currentView())
+	press(m, "esc")
+	assert.Equal(t, "remotes", m.currentView())
+
+	press(m, "tab")
+	assert.Equal(t, "instances", m.currentView(), "tab still moves on from Remotes")
+
 	press(m, "left")
-	assert.Equal(t, "profiles", m.currentView())
+	assert.Equal(t, "remotes", m.currentView())
+	press(m, "left")
+	assert.Equal(t, "profiles", m.currentView(), "left off the Remotes list goes to the previous list")
 	press(m, "left")
 	assert.Equal(t, "networks", m.currentView())
 	assert.Contains(t, strings.Join(screen(m), "\n"), "Leases")

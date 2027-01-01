@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -55,7 +54,7 @@ func (m *Model) followStack(stack *commands.ComposeStack) {
 	m.composeState.project.Store(nil)
 
 	p := m.panelNamed(servicesView)
-	p.empty, m.servicesNote = m.tr.NoServices, ""
+	p.empty = m.tr.NoServices
 	if stack == nil {
 		p.empty = m.tr.NoStackSelected
 	}
@@ -90,37 +89,13 @@ func (m *Model) fetchServices(l *commands.Listing) fetch {
 	}
 
 	return func() (func(), error) {
-		command, err := src.commandFor(stack.Remote)
-		if err == nil && !src.onSessionRemote(stack.Remote) {
-			err = src.remotes.remoteStatusErr(stack.Remote)
-		}
-
-		var (
-			services []*commands.ComposeService
-			orphans  []*commands.Instance
-		)
-
-		if err == nil {
-			services, orphans, err = command.GetComposeServices(stack, l)
-		}
-
+		services, orphans, err := src.incus.GetComposeServices(stack, l)
 		if err != nil {
-			if src.onSessionRemote(stack.Remote) {
-				return nil, err
-			}
-
-			note := fmt.Sprintf(src.tr.CannotReachRemote, stack.Remote)
-			if errors.Is(err, errConnecting) {
-				err = fmt.Errorf(src.tr.ConnectingTo, stack.Remote)
-				note = err.Error()
-			}
-
-			// Another remote's silence is its stack's row's to report, not a popup on every poll.
-			return func() { m.showServicesUnreachable(ticket, err, note) }, nil
+			return nil, err
 		}
 
 		// The project's own config backs the Info tabs' healthcheck line.
-		project, projectErr := command.GetComposeProject(stack.Name)
+		project, projectErr := src.incus.GetComposeProject(stack.Name)
 		if projectErr != nil {
 			src.incus.Log.Warn().Err(projectErr).Send()
 		}
@@ -137,24 +112,10 @@ func (m *Model) fetchServices(l *commands.Listing) fetch {
 
 			m.composeState.instances.Store(&presentation.StackInstances{Remote: stack.Remote, Project: stack.Name, Services: services, Orphans: orphans})
 			m.panelNamed(servicesView).empty = m.tr.NoServices
-			m.servicesNote = ""
 			m.serviceRows.set(m, commands.ServiceRows(services))
 			m.setSnapshots()
 		}, nil
 	}
-}
-
-// showServicesUnreachable empties Services for a stack whose remote didn't
-// answer, with a note in the list and why in main.
-func (m *Model) showServicesUnreachable(ticket uint64, err error, note string) {
-	if !m.refreshes.services.admit(ticket) {
-		return
-	}
-
-	m.composeState.instances.Store(nil)
-	m.servicesNote = note
-	m.panelNamed(servicesView).empty = err.Error()
-	m.serviceRows.set(m, nil)
 }
 
 // newServiceRows: Services' fetch is its own, as it reads the selected stack's remote.

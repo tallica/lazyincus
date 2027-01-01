@@ -69,11 +69,12 @@ pkg/tui/
   stacks.go, services.go, instances.go, snapshots.go, backups.go, images.go, volumes.go, networks.go, profiles.go  one per side panel, with *_actions.go for its keys
   stack_tabs.go, service_tabs.go  the Stacks and Services panels' main-panel tabs
   snapshot_prompt.go           the snapshot prompt: a name, and options for expiry and stateful
-  image_updates.go             the image update check, on the session's remote and every stack's
+  image_updates.go             the image update check, on the session's remote
   image_update_apply.go        the menu of a stack's services with a newer image, to update them
   compose.go, stack_actions.go, service_actions.go  the compose verbs, over a stack or a service
   copy.go                      the `y` menu: what each kind of item offers to copy
-  scope.go, remotes.go         the project scope menu and the `R` menu; connecting to the remotes stacks are on, in the background
+  scope.go, remotes.go         the project scope menu and the `R` menu; the Remotes panel, and the connections it keeps
+  remote_tabs.go               the Remotes panel's Top, Monitor and Storage Pools tabs
   daemon_popup.go              the `W` popup: operations.go, the session's operation history, and warnings.go, its lists
   operation_log.go             that history, kept from the event stream
   config_actions.go            `o` and `O`: the config opened, or edited and read again

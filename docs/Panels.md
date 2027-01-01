@@ -11,9 +11,8 @@ A prompt that stops, deletes or restores something names the item's
 project whenever its list holds more than one project's (`qualified`): the
 same image alias, profile name or instance name can exist in several, and
 "delete image nginx:alpine?" doesn't say which is about to go. With one
-project the name stands alone. One for a stack on another remote than the
-session's names that remote too - see [Stacks on other
-remotes](#stacks-on-other-remotes). A delete the daemon would refuse (see
+project the name stands alone. One for a dock tab's command run again from
+another remote names its remote too. A delete the daemon would refuse (see
 [docs/Incus.md](Incus.md)) is said instead of asked; in-use goes by the
 listing's `used_by`, which events and the polls keep current, and the
 daemon has the last word either way. The recreate confirmations (`U`) also
@@ -68,8 +67,8 @@ Typed `:` lines, shells and editors still take the terminal, and
 `gui.commandOutput: terminal` sends everything there.
 
 Each run is a tab, newest first, titled with its verb and target as it
-started - `up shop`, with `@remote` for a stack on another remote than the
-session's, and numbered as it opens among the open tabs that share its
+started - `up shop`, with `@remote` for one run again from another remote,
+and numbered as it opens among the open tabs that share its
 title - and shown at once, unless the dock is hidden, the focus staying
 where it was. The tab on show says how its run is going on the frame's
 right: `running 0:12`, `stopping`, `✓ 0:41`, `✗ exit 1` or `✗ stopped`, and
@@ -219,7 +218,7 @@ an `instance-updated` refreshes at most every 10s.
 | List | Refreshed by | Polled |
 |---|---|---|
 | Instances | `instance-created`, `-deleted`, `-renamed`, `-started`, `-stopped`, `-shutdown`, `-restarted`, `-paused`, `-resumed`, `-restored`, `-migrated`, `instance-agent-started`/`-stopped`, `instance-snapshot-created`/`-deleted`/`-renamed`; `instance-updated`; an operation ending | every 2s, stream or not |
-| Stacks | whatever refreshes the instances; a compose verb; another remote connecting, or answering differently | every 10s; once a minute while the stream is open, unless a stack is on another remote |
+| Stacks | whatever refreshes the instances; a compose verb | every 10s; once a minute while the stream is open |
 | Services | whatever refreshes the instances | with the instances, every 2s |
 | Snapshots | an instance's come with the instances listing, a volume's with the volumes | with those lists |
 | Backups | whatever refreshes the volumes; the stack changing; a backup verb | as Images |
@@ -278,26 +277,75 @@ list has focus, so a tab being read follows too.
 | Network ACLs, Forwards | once | a `network-acl-*` or `network-forward-*` event, neither being part of the network |
 | Network Config | once | the network |
 | Profile Devices, Config | once | the profile |
+| Remote Info | once | the remote, and the session's scope and connection |
+| Remote Top | every 10s | its own metrics read, CPU rated against the sample before |
+| Remote Monitor | as events arrive | its own event stream, reopened on the event stream's backoff |
+| Remote Storage Pools | every 5s | its own read |
+
+## Remotes
+
+One row per `incus`-protocol remote in the CLI's config
+(`IncusCommand.InstanceRemotes`), always `[0]`, while startup focuses `[1]`
+under it (`initialView`). The active remote is marked `*` in
+green, with a `read-only` column when any remote is read-only and a URL
+column when any has an address.
+
+Moving the cursor (`followRemote`) switches the session onto the selected
+remote, once it has rested there for `remoteSettleDelay`, off the loop
+(`switchToRemoteOr`), caching connected
+`IncusCommand`s so moving back and forth doesn't redial. While the filter
+prompt (`/`) has focus, typing doesn't switch until `enter` commits (`esc`
+restores the active remote's row). A remote that fails to connect keeps the
+cursor, its tabs saying why, while the session stays on the active one
+(`Model.failedRemote`): moving the cursor back would leave the remotes past
+it out of reach. From `R`'s menu and the palette the error is a popup
+instead. In the palette (`ctrl+p`) `enter` on a remote switches to it, and
+`tab` lists what can be done with it, leaving the cursor and the session
+alone (`remotePaletteItem`). `y`
+copies the remote's name or URL, and its **Info** tab shows its name, URL,
+auth type, whether it's the CLI default or read-only, and for the active
+connection its status, server version, project scope and OCI support.
+
+Three more tabs read the selected remote server-wide, the way `incus top
+--all-projects`, `incus monitor --all-projects` and `incus storage list` do,
+each through `remoteTabCommand`: the session's own command when the cursor is
+on the active remote, `errConnecting` while a switch to it is in flight, or
+the cached connection to any other. **Top** polls the metrics every 10s,
+beyond Incus's 8s metrics cache, rating each instance's CPU against the
+sample before once there is one, under a host CPU and memory header when the
+server reports its resources - not on a cluster, which reports one member's.
+**Monitor** streams every event, coalescing a burst into one redraw every
+250ms and keeping the last 500 lines, saying `Waiting for events…` until the
+first arrives and reopening a dropped stream on the event stream's backoff
+(`nextRetry`). **Storage Pools** polls the pools and their space usage every
+5s. None of the three starts over when the connection drops or `P` changes
+the scope, as Info does (`remoteStreamKey`). A tab whose remote has no
+command yet shows why: `connecting…`, the last failure, or `Nothing to
+display`. On this panel `→` (`l`) enters the main panel, whose arrows then
+walk its tabs instead of scrolling sideways, as `H`/`L` still do: `←` off
+Info returns to the Remotes list, `→` stops at the last tab (`mainArrow`).
+`←` off the list keeps the global previous-list, and `[`/`]` cycle the tabs
+as everywhere.
 
 ## Stacks
 
-One row per compose stack, a stack being a directory with a compose file
-in it: the local one, and every one saved with `a`. Stacks and Services
+One row per compose stack on the session's remote, a stack being a directory
+with a compose file in it: the local one, and every one saved with `a` for
+this remote. Stacks and Services
 are there whenever `incus-compose` is on `PATH` — `NewModel` asks
-`exec.LookPath` once — and then Stacks is `[1]`, with the focus when a
-stack is on the session's remote, and Services `[2]`. Without it neither
-panel exists and the layout is what it always was. Nor do they on a
+`exec.LookPath` once — and then Stacks is `[1]`, with the focus at startup
+when a stack is on the session's remote, and Services `[2]`. Without it neither
+panel exists. Nor do they on a
 session's server that runs no OCI images (Incus 6.0 LTS, without the
 `instance_oci` extension), where no stack can run; the footer says `no
 OCI, no stacks` instead. A panel's `hidden` func (`composeUnavailable`)
 removes them, and the layout gives a hidden panel no box.
 
-That gate means panel numbering can't index `newPanels()` — a hidden first
-panel would leave a hole at `[1]`. `visiblePanels` is what the number
-keys, the title prefixes, `windowNames` and the startup focus all run over
-instead; it changes only when `R` moves to a server with or without OCI.
+`visiblePanels` is what the number
+keys, the title prefixes, `windowNames` and `initialView` all run over;
+it changes only when switching to a server with or without OCI.
 
-A remote with no stack listed on it - every stack pinned elsewhere, or none
+A remote with no stack listed on it - every saved stack pinned elsewhere, or none
 at all - keeps both panels but collapses them to their titles
 (`Model.stacksHere`, set by each Stacks refresh), Stacks counting what it
 lists and Services leaving out the stack (`sideTitle`). Focusing either
@@ -319,15 +367,22 @@ directory with no compose file is no stack at all rather than a row saying
 so — most people start lazyincus from somewhere that isn't one — but a
 directory named with `-P` that has none is a row with the error. The local
 stack isn't saved, so `D` and `e` refuse it. The saved ones are
-`state.yml`'s ([docs/Config.md](Config.md#state)); `a` adds to it, `e`
-replaces an entry in place (`ReplaceStack`), through `a`'s prompt
-pre-filled and its checks, and `D` removes from it, re-reading the file
-before each write so two sessions don't undo each other, and replacing it
-by rename. `a` takes a path through `openTextPrompt`, a one-line prompt in
-the confirmation popup (`pkg/tui/prompt.go`), and keeps it only once
-`incus-compose config` has read a project out of it: `~` and a relative
-path are resolved, and a path that's missing, not a directory, holds no
-compose project or is already listed is refused.
+`state.yml`'s ([docs/Config.md](Config.md#state)), each pinned as
+`remote:/dir` (`ComposeStack.Ref`) to the session's remote when added so
+the same directory can be listed per remote and only appears when that
+remote is active (`listStacks`). `Run` pins any legacy entry saved without
+a remote (`PinStacks`), leaving the local stack the only one that follows
+the session across remotes; `listStacks` merges the local stack and a saved
+entry for the same directory on the active remote into one row, so `D`
+forgets the saved entry while the row stays as the local stack. `a` adds to
+`state.yml`, `e` replaces an entry's directory in place (`ReplaceStack`),
+and `D` removes from it, re-reading the file before each write so two
+sessions don't undo each other, and replacing it by rename. `a` takes a
+path through `openTextPrompt`, a one-line prompt in the confirmation popup
+(`pkg/tui/prompt.go`), and keeps it only once `incus-compose config` has
+read a project out of it: `~` and a relative path are resolved, and a path
+that's missing, not a directory, holds no compose project or is already
+listed on this remote is refused.
 
 A stack's config is one `incus-compose config --format json` in its
 directory (`LoadComposeStack`), read in `fetchStacks`, and cached by
@@ -347,9 +402,8 @@ names.
 
 The status column rolls up every compose-labelled instance in the stack's
 project the way a service rolls up its replicas (`RollUpStatus`): theirs
-when they agree, `partial` when they don't, `none` with nothing there,
-`error` for a stack whose config couldn't be read, and - for a stack on
-another remote, below - `connecting` or `unreachable`. The path column
+when they agree, `partial` when they don't, `none` with nothing there, and
+`error` for a stack whose config couldn't be read. The path column
 writes home as `~`.
 
 `followStack` is how the services panel follows the selection, the way
@@ -364,10 +418,8 @@ before the invalidation, and `fetchServices` takes its ticket before
 reading the stack, so a fetch that isn't turned away has the new one.
 
 Stacks refresh on the 10s cadence of the other lists that events keep
-current (`slowPoll`), on any event that refreshes the instances,
-and after a compose verb. While a stack pinned to another remote is listed
-they stay at 10s with the stream open: that remote's events never reach
-this session. The keys are the Services panel's compose verbs
+current (`slowPoll`, once a minute while the stream is open), on any event
+that refreshes the instances, and after a compose verb. The keys are the Services panel's compose verbs
 with the `SERVICE` argument left off, through the same code,
 parameterised by `composeTarget`. `p` pauses unless every service with
 anything running is frozen. Which key runs which verb is README's
@@ -377,9 +429,9 @@ Main panel tabs:
 
 - **Info** — laid out like an instance's: the remote, project and
   directory, where the stack is listed from (at startup, saved, or both),
-  and its status - or, while its remote is connecting or away, why - then
-  the declared services counted by status and what's rolled up over its
-  instances: health, dates, snapshots. Under headings of their own:
+  and its status, then the declared services counted by status and what's
+  rolled up over its instances: health, dates, snapshots. Under headings of
+  their own:
   **Drift** first, compose instances whose service the file no longer
   declares, declared services with none, and services with instances
   [from an older config](#changed-config); **Endpoints**, each instance's
@@ -398,62 +450,6 @@ Main panel tabs:
 - **Config** — the whole of `incus-compose config`, through JSON to YAML
   for the reason the service's Config tab gives.
 
-### Stacks on other remotes
-
-A `remote:` ahead of the path pins a stack to that remote
-(`SplitStackInput`), but only when the prefix is one of the CLI's instance
-remotes, so a path with a colon in it still reads as a path. With none,
-it's pinned to the session's, so a session on another remote later can't
-run its verbs on the wrong daemon. It's saved as `remote:/dir`
-(`ComposeStack.Ref`), its identity everywhere a directory alone was: the
-same directory can be listed once per remote. `Run` pins an entry saved
-before stacks had remotes to the remote it starts on (`PinStacks`), the
-one each was shown against until then, which leaves the local stack, never
-saved, the only one that follows the session. `listStacks` keys every
-stack by the remote it's on now, so the local stack and the same directory
-saved for the session's remote are one row, named by the saved entry so
-`D` and `e` act on it - `D` forgetting the entry, the row staying as the
-local stack, which its confirmation says. Whether a remote is the
-session's is asked only where it matters (`onSessionRemote`), so starting
-on another `--remote` never changes what's saved, and a remote that's
-known but doesn't answer is still added: it's the remote's to fix.
-
-`commandFor` gives a stack on another remote an `IncusCommand` of its
-own (`pkg/tui/remotes.go`), through which its statuses, its services and
-the Info tab's `PublishHost` go. Nothing a poll runs waits on another
-server: the first ask starts connecting in the background and answers
-`errConnecting`, the row reading `connecting`; a failed connect isn't
-tried again for 30s; and that remote's statuses are the last ones read,
-read again off to one side (`cachedStatuses`), the Stacks and Services
-refreshing when a connection lands or a read changes something. The
-session's own are read in the refresh, as every other list is. Services
-skip a remote whose statuses last failed, the list saying so in place of
-rows (the panel's `note`), and a remote gone from the CLI's
-config - renamed since the stack was saved - isn't tried at all
-(`unknownRemote`), its message pointing at `e`. The compose verbs and the
-instances' `incus console`/`exec`/`config edit`/`file edit` need no
-connection, only `INCUS_REMOTE` set to the stack's remote
-(`commands.WithRemote`).
-
-Everything else - Standalone Instances, Snapshots, Resources, the event
-stream, the connection-lost modal - is the session's remote. So a stack
-pinned elsewhere has instances that were never in Standalone Instances to
-be filtered out, and wherever the rest of the app would vouch for the
-wrong daemon - the Services and Snapshots titles, the new-snapshot prompt,
-the compose and instance confirmations - `onRemote` adds "on pve01".
-`space` (`stackSwitchRemote`) is `R`'s switch to the stack's remote, on a
-connection its status has usually opened already: a key rather than the
-selection, since a switch reloads every panel.
-
-A remote column leads the Stacks rows whenever one is on a remote other
-than the session's (`Model.stacksElsewhere`), the session's marked `*` in
-green as the `R` menu marks it - the project columns' rule, a column only
-where the rows would otherwise read alike. The local stack sorts first
-when it's saved nowhere, then each saved remote's stacks together, each by
-name: by what's saved alone, the local stack that is also a saved entry
-included, since which entry that is depends on the session's remote and
-switching would reshuffle the list under the cursor.
-
 ## Services
 
 The services of the stack the Stacks panel has selected — see
@@ -467,9 +463,8 @@ nothing is running still gets a row, in state `none`.
 instances, matching on `user.label.incus-compose.service` via
 `Instance.ComposeService()`, and records the stack's directory and remote
 on each service for its Config tab and its verbs. It fetches with
-`GetProjectInstances`, through the stack's remote's command
-(`commandFor`), rather than reading the instances panel's list, since the
-panels can be scoped anywhere, and on another remote altogether. An
+`GetProjectInstances` rather than reading the instances panel's list, since
+the panels can be scoped to another project. An
 instance whose label names no declared service — a one-off from
 `incus-compose run` — matches no row and stays in the instances panel.
 
@@ -496,9 +491,8 @@ worst-first.
 The instances panel is the other half of the split: its filter
 (`isStackInstance`) drops the instances of every service a listed stack on
 the session's remote declares, whichever stack is selected, and its title
-becomes "Standalone Instances" while any such stack is listed. A stack on
-another remote has nothing there to drop. A compose instance no Services row
-claims stays there, having no panel of its own: one of a project no stack
+becomes "Standalone Instances" while any such stack is listed. A compose
+instance no Services row claims stays there, having no panel of its own: one of a project no stack
 lists, or of a service its compose file no longer declares, which the
 stack's Drift names. `C` sets `Model.showStackInstances`, which turns the
 filter off and the title back to "Instances" until it's pressed again;
@@ -527,7 +521,7 @@ dock](#the-command-dock) its tab, with the error of each operation that
 failed in the stack's project meanwhile, as the event stream reported it
 (`failureWatch`), after a moment for one that trails the verb's exit:
 with a terminal on stdout, incus-compose writes its own errors there among
-its progress, out of lazyincus's reach. A stack on another remote, in a
+its progress, out of lazyincus's reach. A verb on another remote, in a
 project other than the one `P` narrowed to, or watched while the session's
 stream is down, gets a stream of its own on its project for as long as the
 verb runs - on another remote, if lazyincus is connected to it by then.
@@ -906,11 +900,10 @@ all-instances view stays instances only.
 With incus-compose, Snapshots shares its slot with **Backups**: a tab
 listing the selected stack's `incus-compose backup` runs, newest first,
 the way Services follows the stack. It's gone where Stacks and Services
-give way to Instances (`gui.collapseStacksElsewhere`), where a stack
-elsewhere's backups would sit beside this remote's snapshots; `B` on
-such a stack moves the session to its remote first, as `space` does, then
-opens the tab. A backup is a restore point on each of the stack's volumes
-under one timestamp, which is also what names it to every backup verb.
+give way to Instances (`gui.collapseStacksElsewhere`), there being no stack
+to list any of; `B` on a stack or service opens it. A backup is a restore
+point on each of the stack's volumes under one timestamp, which is also what
+names it to every backup verb.
 
 The list is `backup list --format json`, a shell-out like the stack's
 `config`; a backup's volumes and their snapshots are in the stack's

@@ -24,7 +24,6 @@ CLIPS=(
   "web: two replicas|6.5"
   "fold away|7"
   "add a stack…|13"
-  "stop… the prompt names the remote|2.5"
   "switch the whole screen|9"
 )
 

@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"sync"
 
@@ -116,8 +115,7 @@ func (m *Model) fetchStacks(l *commands.Listing) fetch {
 		}
 
 		stacks := src.listStacks(state.Stacks)
-		elsewhere := slices.ContainsFunc(stacks, func(stack *commands.ComposeStack) bool { return !src.onSessionRemote(stack.Remote) })
-		here := src.stacksHereIn(stacks)
+		here := len(stacks) > 0
 
 		if err := src.readStackStatuses(stacks, l); err != nil {
 			return nil, err
@@ -125,7 +123,7 @@ func (m *Model) fetchStacks(l *commands.Listing) fetch {
 
 		return func() {
 			if m.refreshes.stacks.admit(ticket) {
-				m.setStacks(stacks, elsewhere, here)
+				m.setStacks(stacks, here)
 			}
 		}, nil
 	}
@@ -139,14 +137,14 @@ func (m *Model) newStacks(p *panel) list[*commands.ComposeStack] {
 		project: func(stack *commands.ComposeStack) string { return stack.Name },
 		version: func(stack *commands.ComposeStack) string {
 			return stack.Name + "-" + fmt.Sprint(stack.Statuses, stack.Changed()) +
-				"-" + fmt.Sprint(stack.StatusErr, stack.StatusPending) + "-" + fmt.Sprint(stack.Local, stack.Saved)
+				"-" + fmt.Sprint(stack.StatusErr) + "-" + fmt.Sprint(stack.Local, stack.Saved)
 		},
 	}
 }
 
 // setStacks is the apply of fetchStacks.
-func (m *Model) setStacks(stacks []*commands.ComposeStack, elsewhere, here bool) {
-	m.stacksElsewhere, m.stacksHere = elsewhere, here
+func (m *Model) setStacks(stacks []*commands.ComposeStack, here bool) {
+	m.stacksHere = here
 	m.setStackDirs(stacks)
 	m.leaveHiddenView()
 
@@ -186,12 +184,7 @@ func sortStacks(a, b *commands.ComposeStack) bool {
 func (m *Model) stackCells() [][]string {
 	cells := make([][]string, len(m.stacks.items))
 	for i, stack := range m.stacks.items {
-		var remote *presentation.StackRemote
-		if m.stacksElsewhere {
-			remote = &presentation.StackRemote{Name: m.stackRemote(stack), Active: m.onSessionRemote(stack.Remote)}
-		}
-
-		cells[i] = presentation.GetStackDisplayStrings(&m.cfg.UserConfig.Gui, stack, m.home, remote, m.upstreams)
+		cells[i] = presentation.GetStackDisplayStrings(&m.cfg.UserConfig.Gui, stack, m.home, m.upstreams)
 	}
 
 	return cells
@@ -236,16 +229,11 @@ func stackDirKey(remote, project string) string {
 	return remote + "\x00" + project
 }
 
-// setStackDirs: where each listed stack's directory is, and which remotes they're on.
+// setStackDirs: where each listed stack's directory is.
 func (m *Model) setStackDirs(stacks []*commands.ComposeStack) {
 	dirs := map[string]string{}
-	remotes := []string{}
 
 	for _, stack := range stacks {
-		if remote := m.stackRemote(stack); !slices.Contains(remotes, remote) {
-			remotes = append(remotes, remote)
-		}
-
 		if stack.Name == "" {
 			continue
 		}
@@ -256,7 +244,7 @@ func (m *Model) setStackDirs(stacks []*commands.ComposeStack) {
 		}
 	}
 
-	m.stackDirs, m.stackRemotes = dirs, remotes
+	m.stackDirs = dirs
 }
 
 // stackLabel is where the stack in project is listed from, or that it isn't.

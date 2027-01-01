@@ -101,6 +101,7 @@ func (m *Model) fetchGroups() [][]fetch {
 	l := m.incus.NewListing()
 
 	return [][]fetch{
+		{m.fetchRemotes()},
 		m.instanceFetchesIn(l),
 		{m.images.fetchIn(m, l)},
 		{m.volumes.fetch(m)},
@@ -211,6 +212,7 @@ func (s *refreshSeq) admit(ticket uint64) bool {
 }
 
 type refreshSeqs struct {
+	remotes      refreshSeq
 	stacks       refreshSeq
 	services     refreshSeq
 	backups      refreshSeq

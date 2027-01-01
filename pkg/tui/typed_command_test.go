@@ -39,7 +39,7 @@ func TestTypedCommandRefusedOnAReadOnlyRemote(t *testing.T) {
 // A row on another remote names no project of this session's.
 func TestTypedCommandSeedsNoProjectForAnotherRemotesRow(t *testing.T) {
 	broken := &commands.ComposeStack{Dir: t.TempDir(), Remote: "elsewhere"}
-	m := start(t, options{compose: true, savedStacks: []*commands.ComposeStack{broken}}, 140, 40)
+	m := start(t, options{compose: true}, 140, 40)
 	m.incus.UseProject("shop")
 	press(m, "1")
 	require.Equal(t, "stacks", m.currentView())
@@ -69,14 +69,14 @@ func TestTypedCommandRefusesAnUnclosedQuote(t *testing.T) {
 	assert.Contains(t, m.topPrompt().subtitle, "unterminated")
 }
 
-// A stack pinned elsewhere keeps its own remote, and the project that remote has for it.
-func TestTypedCommandKeepsTheStackOnAnotherRemote(t *testing.T) {
+// Switching to another remote seeds its stack's project on `:`.
+func TestTypedCommandUsesSwitchedRemotesStackProject(t *testing.T) {
 	m := pinnedStack(t, nil)
 
 	press(m, ":")
 
 	require.NotNil(t, m.topPrompt())
-	assert.Equal(t, "incus on site-a", m.topPrompt().title)
+	assert.Equal(t, "incus", m.topPrompt().title)
 	assert.Equal(t, "--project shop ", m.topPrompt().input.Value())
 }
 
@@ -100,8 +100,8 @@ func pinnedStack(t *testing.T, configure func(*config.UserConfig)) *Model {
 		remotes: map[string]*incustest.Server{"site-a": incustest.New(incustest.Server{})},
 	}, 140, 40)
 	m.loadStack = func(dir string) *commands.ComposeStack { return pinned }
-	press(m, "1")
-	untilRemotes(t, m, func() bool { return m.selectedStack != nil })
+	press(m, "0", "j", "1")
+	require.NotNil(t, m.selectedStack)
 
 	return m
 }

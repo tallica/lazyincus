@@ -79,7 +79,7 @@ func (m *Model) windowTitle(window string) string {
 }
 
 func titlePrefix(index int) string {
-	return fmt.Sprintf("[%d]", index+1)
+	return fmt.Sprintf("[%d]", index)
 }
 
 // windowTabs fits the tabs of one window; nil for one panel.
@@ -171,7 +171,13 @@ func (m *Model) currentSidePanel() *panel {
 }
 
 func (m *Model) initialView() string {
-	return m.visiblePanels()[0].name
+	for _, p := range m.visiblePanels() {
+		if p.name != remotesView {
+			return p.name
+		}
+	}
+
+	return remotesView
 }
 
 func (m *Model) focusView(name string) {

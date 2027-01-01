@@ -82,7 +82,7 @@ func TestThePaletteListsItemsOnlyOnceYouType(t *testing.T) {
 			hidden++
 		}
 	}
-	assert.Equal(t, 3, hidden, "a row per instance")
+	assert.Equal(t, 4, hidden, "a row per remote and instance")
 	assert.Equal(t, len(m.topMenu().items)-hidden, m.topMenu().list.count())
 
 	typeText(m, "web")

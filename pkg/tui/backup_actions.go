@@ -253,20 +253,10 @@ func (m *Model) backupVerify(backup *commands.ComposeBackup) tea.Cmd {
 	}))
 }
 
-// goToBackups moves the session to a stack elsewhere first: the tab is only there for a stack on the session's remote.
 func (m *Model) goToBackups() tea.Cmd {
-	focus := func() tea.Cmd {
-		if !m.backupsAway() {
-			m.focusView(backupsView)
-		}
-
-		return nil
+	if !m.backupsAway() {
+		m.focusView(backupsView)
 	}
 
-	stack := m.stacks.selected()
-	if stack == nil {
-		return focus()
-	}
-
-	return m.stackSwitchRemoteThen(stack, focus)
+	return nil
 }

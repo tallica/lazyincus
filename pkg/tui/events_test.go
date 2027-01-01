@@ -46,8 +46,8 @@ func flush(m *Model) {
 }
 
 func row(m *Model, name string) string {
-	for _, line := range screen(m) {
-		if strings.Contains(line, " "+name+" ") || strings.Contains(line, "│"+name+" ") {
+	for _, line := range rowsOf(m, "instances") {
+		if line == name || strings.HasPrefix(line, name+" ") {
 			return line
 		}
 	}

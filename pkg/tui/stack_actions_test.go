@@ -92,8 +92,8 @@ func TestAddingAMissingDirectoryIsRefused(t *testing.T) {
 	assert.Empty(t, savedStacks(t, m))
 }
 
-// `a` takes a remote ahead of the directory, and only a remote it knows.
-func TestAddingAStackOnARemote(t *testing.T) {
+// `a` pins the stack to whichever remote is currently active.
+func TestAddingAStackPinsToTheActiveRemote(t *testing.T) {
 	shop := testStack(t, t.TempDir(), "shop", "api")
 
 	m := newTestModel(t, options{compose: true, remotes: map[string]*incustest.Server{"pve01": incustest.New(incustest.Server{})}})
@@ -105,24 +105,24 @@ func TestAddingAStackOnARemote(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	run(m, m.Init())
 
-	save := func(input string) error {
-		_, err := m.saveStack(input, "")
-		return err
-	}
+	_, err := m.saveStack(shop.Dir, "")
+	require.NoError(t, err)
+	_, err = m.saveStack(shop.Dir, "")
+	assert.ErrorContains(t, err, "already listed")
 
-	assert.ErrorContains(t, save("nope:"+shop.Dir), "no such file or directory")
-	require.NoError(t, save("pve01:"+shop.Dir))
-	assert.ErrorContains(t, save("pve01:"+shop.Dir), "already listed")
-	// With no remote, it's pinned to the session's.
-	require.NoError(t, save(shop.Dir))
-	assert.ErrorContains(t, save("fake:"+shop.Dir), "already listed")
-	assert.Equal(t, []string{"pve01:" + shop.Dir, "fake:" + shop.Dir}, savedStacks(t, m))
+	press(m, "0", "j")
+	require.Equal(t, "pve01", m.incus.RemoteName())
+	assert.Empty(t, m.stacks.items)
 
-	// Removing it removes what was saved.
+	_, err = m.saveStack(shop.Dir, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"fake:" + shop.Dir, "pve01:" + shop.Dir}, savedStacks(t, m))
+
 	run(m, refresh(m.fetchStacks(nil)))
-	require.Len(t, m.stacks.items, 2)
+	require.Len(t, m.stacks.items, 1)
+	assert.Equal(t, "pve01:"+shop.Dir, m.stacks.items[0].Ref())
 	require.NoError(t, m.cfg.RemoveStack(m.stacks.items[0].Ref()))
-	assert.Len(t, savedStacks(t, m), 1)
+	assert.Equal(t, []string{"fake:" + shop.Dir}, savedStacks(t, m))
 }
 
 func TestEditingAStack(t *testing.T) {
@@ -144,21 +144,21 @@ func TestEditingAStack(t *testing.T) {
 
 	press(m, "e")
 	assert.Equal(t, m.tr.EditStackPrompt, m.popups[0].title)
-	assert.Equal(t, "fake:"+shop.Dir, m.popups[0].input.Value())
+	assert.Equal(t, shop.Dir, m.popups[0].input.Value())
 	press(m, "esc")
 
 	// Unchanged is no change, and a directory that isn't there is refused.
-	ref, err := m.saveStack("fake:"+shop.Dir, shop.Ref())
+	ref, err := m.saveStack(shop.Dir, shop.Ref())
 	require.NoError(t, err)
 	assert.Empty(t, ref)
 
-	_, err = m.saveStack("pve01:"+filepath.Join(moved, "missing"), shop.Ref())
+	_, err = m.saveStack(filepath.Join(moved, "missing"), shop.Ref())
 	assert.ErrorContains(t, err, "no such file")
 
 	press(m, "e")
-	typeInto(m, "pve01:"+moved)
-	assert.Equal(t, []string{"pve01:" + moved}, savedStacks(t, m))
-	assert.Equal(t, "Services (shop on pve01)", m.servicesTitle())
+	typeInto(m, moved)
+	assert.Equal(t, []string{"fake:" + moved}, savedStacks(t, m))
+	assert.Equal(t, "Services (shop)", m.servicesTitle())
 }
 
 // D on the local stack that's also saved forgets the entry and says the row stays, which it does.
@@ -216,72 +216,4 @@ func TestCopyingFromAStack(t *testing.T) {
 	assert.Contains(t, labels, "web → 80")
 	assert.Contains(t, labels, m.tr.CopyProject)
 	assert.Contains(t, labels, m.tr.CopyDirectory)
-}
-
-// Moving through the stacks moves nothing else; space on one moves the
-// rest of the screen to its remote, and the list stays as it was.
-func TestSpaceSwitchesToTheStacksRemote(t *testing.T) {
-	t.Setenv("INCUS_REMOTE", "fake")
-
-	pve01 := incustest.New(incustest.Server{Instances: []api.InstanceFull{composeFixture("shop", "api-1", "api")}})
-	here := testStack(t, t.TempDir(), "default", "web")
-	here.Remote = "fake"
-	there := testStack(t, t.TempDir(), "shop", "api")
-	there.Remote = "pve01"
-	// Saved before remotes: it follows the session, but keeps its place.
-	plain := testStack(t, t.TempDir(), "zoo", "keeper")
-
-	m := start(t, options{
-		compose: true, savedStacks: []*commands.ComposeStack{here, there, plain},
-		remotes: map[string]*incustest.Server{"pve01": pve01},
-	}, 140, 40)
-
-	order := func() []string {
-		return lo.Map(m.stacks.items, func(stack *commands.ComposeStack, _ int) string { return stack.Name })
-	}
-
-	// zoo was saved with no remote, so it sorts first.
-	assert.Equal(t, []string{"zoo", "default", "shop"}, order())
-
-	press(m, "j", "j")
-	require.Equal(t, "shop", m.stacks.selected().Name)
-	assert.Equal(t, "fake", m.incus.RemoteName())
-
-	press(m, "space")
-	assert.Equal(t, "pve01", m.incus.RemoteName())
-	assert.Equal(t, []string{"api-1"}, lo.Map(m.instances.items, func(instance *commands.Instance, _ int) string { return instance.Name }))
-	assert.Equal(t, []string{"zoo", "default", "shop"}, order())
-	assert.Equal(t, "Services (shop)", m.servicesTitle())
-
-	// Space on a stack already on the session's remote moves nothing.
-	press(m, "space")
-	assert.Equal(t, "pve01", m.incus.RemoteName())
-	press(m, "k")
-	press(m, "space")
-	assert.Equal(t, "fake", m.incus.RemoteName())
-}
-
-// Space on a stack whose remote doesn't answer, or isn't known, leaves the screen where it was.
-func TestSwitchingToAnUnreachableStack(t *testing.T) {
-	t.Setenv("INCUS_REMOTE", "fake")
-
-	down := testStack(t, t.TempDir(), "shop", "api")
-	down.Remote = "down"
-	gone := testStack(t, t.TempDir(), "old", "api")
-	gone.Remote = "old-vm"
-
-	m := start(t, options{compose: true, savedStacks: []*commands.ComposeStack{down, gone}}, 140, 40)
-	press(m, "1")
-
-	require.Equal(t, "shop", m.stacks.selected().Name)
-	press(m, "space")
-	require.NotEmpty(t, m.popups)
-	assert.Contains(t, m.popups[0].message, "no answer")
-	assert.Equal(t, "fake", m.incus.RemoteName())
-	press(m, "esc", "j")
-
-	require.Equal(t, "old", m.stacks.selected().Name)
-	press(m, "space")
-	assert.Contains(t, m.popups[0].message, `no remote "old-vm"`)
-	assert.Equal(t, "fake", m.incus.RemoteName())
 }

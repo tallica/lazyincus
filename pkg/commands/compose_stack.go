@@ -46,10 +46,8 @@ type ComposeStack struct {
 	// Beacon is the most telling of those instances' incus-beacon verdicts.
 	Beacon BeaconVerdict
 
-	// StatusErr is why the stack's remote gave no statuses, and
-	// StatusPending that it hasn't yet: it's still being connected to.
-	StatusErr     error
-	StatusPending bool
+	// StatusErr is why the stack's remote gave no statuses.
+	StatusErr error
 }
 
 // Ref is how the stack is saved and shown: its directory, prefixed with
@@ -80,20 +78,6 @@ func ParseStackRef(ref string) (remote, dir string) {
 	}
 
 	return remote, dir
-}
-
-// SplitStackInput splits what was typed for a stack into a remote and a
-// path. A prefix counts as a remote only when isRemote says it names one,
-// so a directory with a colon in it still reads as a path.
-func SplitStackInput(input string, isRemote func(string) bool) (remote, path string) {
-	input = strings.TrimSpace(input)
-
-	prefix, rest, ok := strings.Cut(input, ":")
-	if !ok || strings.ContainsRune(prefix, filepath.Separator) || !isRemote(prefix) {
-		return "", input
-	}
-
-	return prefix, rest
 }
 
 // Title is the stack's name, or its directory's while it has none.

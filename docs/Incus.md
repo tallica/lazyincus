@@ -17,8 +17,8 @@ inferred.
   `--remote` is that variable: `main` sets it before anything loads, since
   the client is only half of it — `incus console`, `incus exec` and the
   incus-compose verbs are subprocesses reading the environment on their
-  own, and `NewCmd` hands them `os.Environ()`. `R` and stacks pinned to a
-  remote connect the same way by name (`ConnectRemote`); a switch then sets
+  own, and `NewCmd` hands them `os.Environ()`. The Remotes panel and `R`
+  connect the same way by name (`ConnectRemote`); a switch then sets
   the variable too, and `UseRemote` moves the session's command onto the
   new client in place, under the mutex every reader of it already takes.
   See [docs/Remotes.md](Remotes.md).
@@ -35,10 +35,8 @@ inferred.
   the modal for the rest of the outage; the footer's `●`/`✗` stands either
   way. Failing to connect at startup has no client to carry on with, so
   `NewIncusCommand` returns a `ConnectError` and `App.KnownError` prints it
-  rather than a stack trace. All of this is the session's remote: another
-  remote a stack is on going away is that stack's row's to say,
-  `unreachable`, the rest of the screen carrying on (see
-  [docs/Panels.md](Panels.md#stacks-on-other-remotes)).
+  rather than a stack trace. Failing to connect to another remote leaves the
+  session where it is (see [docs/Panels.md](Panels.md#remotes)).
 - **Connection timeouts**: `capDialTimeout` caps both of the transport's
   dialers at 5s (a unix socket gets `DialContext`, a TLS remote
   `DialTLSContext`), the OS otherwise taking a minute or more on a host

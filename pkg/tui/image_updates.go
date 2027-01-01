@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -17,10 +16,10 @@ const imageUpdateTimeout = time.Minute
 // imageUpdatesFetch checks the OCI images instances were created from against their registries; report says what it found.
 func (m *Model) imageUpdatesFetch(report bool) fetch {
 	ticket := m.refreshes.imageUpdates.issue()
-	src, check, remotes := m.sources(), m.checkUpstreams, slices.Clone(m.stackRemotes)
+	src, check := m.sources(), m.checkUpstreams
 
 	return func() (func(), error) {
-		targets, err := src.upstreamTargets(remotes)
+		targets, err := src.upstreamTargets()
 		if err != nil {
 			return nil, err
 		}

@@ -122,9 +122,13 @@ lazyincus --remote myserver
 
 `INCUS_REMOTE=myserver lazyincus` does the same thing — the flag just sets
 that variable, so the `incus` and `incus-compose` subprocesses follow the
-panels onto the same daemon. The footer shows the remote you are on, and
-`R` switches to another while running. A compose stack can live on a
-remote of its own — see [Compose stacks](#compose-stacks). A remote you
+panels onto the same daemon. The **Remotes** side panel (`0`) lists your
+remotes and switches as you move through it (`R` opens the same list from
+anywhere), and the footer shows the remote you are on. Its main-panel tabs
+show the selected remote's details, its `top`-style metrics, a live event
+monitor and its storage pools. Saved compose stacks
+are tied to the remote they were added on and shown when that remote is
+active — see [Compose stacks](#compose-stacks). A remote you
 only want to look at can be made [read-only](docs/Config.md#top-level) in
 the config, and any remote given a colour ([demo](https://asciinema.org/a/1268023)).
 [docs/Remotes.md](docs/Remotes.md) covers adding a remote and its token,
@@ -134,13 +138,14 @@ ways that point at the wrong component.
 
 ## Usage
 
-Three side panels: **Instances** (`1`), listing both containers and VMs,
-**Snapshots** (`2`) for whichever instance or custom volume is selected, or
-every instance's, and **Resources** (`3`), which holds **Images**,
-**Volumes**, **Networks** and **Profiles** as tabs — `←`/`→` or `h`/`l`
-reach each of them in turn, as does pressing `3` again or clicking a tab's
-name. All list every Incus project by default; `P` scopes them to a single
-project instead, `R` moves them to another remote
+Four side panels: **Remotes** (`0`), switching the session as you move
+through the CLI's remotes, **Instances** (`1`), listing both containers and
+VMs, **Snapshots** (`2`) for whichever instance or custom volume is
+selected, or every instance's, and **Resources** (`3`), which holds
+**Images**, **Volumes**, **Networks** and **Profiles** as tabs — `←`/`→` or
+`h`/`l` reach each of them in turn, as does pressing `3` again or clicking
+a tab's name. All list every Incus project by default; `P` scopes them to a single
+project instead, `0` or `R` moves them to another remote
 ([docs/Remotes.md](docs/Remotes.md)), and the footer shows the current
 remote and scope, how many operations are running or have failed since you
 last looked at them, and how many of the daemon's warnings no one has
@@ -153,9 +158,9 @@ from. Every Info tab, and the top of every Config tab, says where the item
 lives: its remote, its project, and for a compose instance its stack and
 service.
 
-With [incus-compose](#compose-stacks) installed, two more panels come
-first: **Stacks** (`1`) and the selected stack's **Services** (`2`), the
-others shifting down two numbers, and on a remote with a stack listed,
+With [incus-compose](#compose-stacks) installed, two more panels sit
+under Remotes: **Stacks** (`1`) and the selected stack's **Services** (`2`),
+the others shifting down two numbers, and on a remote with a stack listed,
 Snapshots gains a **Backups** tab: the selected stack's `incus-compose
 backup` runs.
 
@@ -170,15 +175,14 @@ and never does while it's down.
 
 | Key | Action |
 |---|---|
-| `1` … `5` | Focus a side panel, numbered top to bottom as shown in its title; again on Resources or Snapshots, its next tab |
+| `0` … `5` | Focus a side panel, numbered top to bottom as shown in its title; again on Resources or Snapshots, its next tab |
 | `tab` / `shift+tab` | Next / previous side panel |
-| `←`/`→`, `h`/`l` | Previous / next list, Images, Volumes, Networks and Profiles each a stop of their own |
-| `↑`/`↓`, `j`/`k` | Navigate |
+| `←`/`→`, `h`/`l` | Previous / next list, Images, Volumes, Networks and Profiles each a stop of their own (on Remotes, `→` enters the main panel, whose arrows walk its tabs, `←` off the first going back) |
+| `↑`/`↓`, `j`/`k` | Navigate (on Remotes, switches the session to that remote) |
 | `PgUp`/`PgDn`, `ctrl+u`/`ctrl+d`, `J`/`K`, `H`/`L` | Scroll the main panel (and `h`/`l`, `←`/`→` sideways while it has focus) |
 | `Home` / `End` | Main panel: jump to the top / follow the end again |
 | `enter` | Focus main panel (Info / Logs / Config / Env / Top tabs) |
 | `esc` | Close the top popup or menu; from the main panel, back to its list; on a list, clear the filter or the `u` list of users |
-| `space` | Stacks panel: switch to the stack's remote |
 | `[` / `]` | Switch main-panel tab |
 | `S` | Start; on the Services panel, start the service, or the selected replica |
 | `s` | Stop; on the Services panel, stop the service, or the selected replica (confirms first) |
@@ -189,13 +193,13 @@ and never does while it's down.
 | `u` | Services panel: bring the service up; on Images, Volumes, Networks and Profiles, list the instances using it (`esc` brings back the rest and returns to where you were) |
 | `U` | Stacks and Services panels: recreate, with or without pulling the latest build of the same tag first (a menu, then a confirmation, whose `a` stops it asking); Instances panel: recreate an OCI container from its image the same two ways ([demo](https://asciinema.org/a/1272436)) |
 | `C` | Instances panel: show / hide the stacks' instances alongside the standalone ones |
-| `e` | Show / hide what a list leaves out: stopped instances, on the Networks tab the host's unmanaged interfaces, and on the Snapshots panel every instance's snapshots rather than the selected one's; on the Stacks panel, edit the stack's remote and directory |
+| `e` | Show / hide what a list leaves out: stopped instances, on the Networks tab the host's unmanaged interfaces, and on the Snapshots panel every instance's snapshots rather than the selected one's; on the Stacks panel, edit the stack's directory |
 | `m` | Jump to Logs tab |
 | `M` | Stacks and Services panels: follow the stack's or service's logs, every instance's interleaved (`incus-compose logs --follow`) |
 | `n` | New snapshot of the selected instance, from either panel, or of the selected custom volume — name it, `tab` to the expiry/stateful fields, `enter` or `ctrl+s` to create; on the Backups tab, back up the stack, stopping it for the backup or `--live` |
 | `r` | Restart an instance, or restore a snapshot; on the Services panel, restart the service; on the Backups tab, restore the stack's volumes, or one service's, from the backup (asks first) |
 | `v` | Backups tab: verify the backup's restore points are all there |
-| `B` | Stacks and Services panels: go to the stack's Backups tab, switching to the stack's remote first if it's elsewhere, as `space` does |
+| `B` | Stacks and Services panels: go to the stack's Backups tab |
 | `a` | Attach to the instance's console (`incus console`); on the Stacks panel, add a stack |
 | `E` | Exec a shell into the instance |
 | `F` | Edit a file inside the instance in `$EDITOR`, through `incus file edit`, asking for its path (on the Services panel, the replica's) ([demo](https://asciinema.org/a/1268030)) |
@@ -248,10 +252,11 @@ default; the other two you add through `gui.instanceColumns` — see
 [docs/Config.md](docs/Config.md).
 
 **As panels, from the compose files.** With the `incus-compose` binary on
-`PATH`, a **Stacks** panel comes first, as `1`, listing compose stacks —
-directories with a compose file in them — and a **Services** panel under
-it, as `2`, shows the services of whichever stack is selected, titled with
-its compose project. Every other panel shifts down two numbers.
+`PATH`, a **Stacks** panel sits under Remotes as `1`, listing compose
+stacks — directories with a compose file in them — for the active remote,
+and a **Services** panel under it, as `2`, shows the services of whichever
+stack is selected, titled with its compose project. Every panel below them
+shifts down two numbers.
 
 The directory lazyincus starts in is a stack when it holds a compose file,
 listed first. To start with another, name it:
@@ -262,35 +267,23 @@ lazyincus --project-directory ~/stacks/zigbee2mqtt
 
 `-P` is the short form, and `INCUS_COMPOSE_PROJECT_DIRECTORY` in the
 environment does the same. Any other stack you add with `a` on the Stacks
-panel: type its directory — `~` and relative paths work — and it's listed
-from then on, in every session, saved in `state.yml` beside the config
-file ([docs/Config.md](docs/Config.md#state)). `e` changes a stack's
-remote or directory in place, and `D` takes a stack you added off the list
+panel: type its directory — `~` and relative paths work — and it's saved in
+`state.yml` beside the config file ([docs/Config.md](docs/Config.md#state))
+for the active remote, shown whenever that remote is selected. `e` changes a
+stack's directory in place, and `D` takes a stack you added off the list
 again, after asking; nothing in it is stopped or deleted. `c` opens its
 compose file in your editor.
 
-A stack you add belongs to a remote: the one lazyincus is showing, or
-another you put in front of the directory, the way `incus` names things —
-`pve01:~/deployments/pve01/caddy`. Its row, services, tabs and every verb
-go to that remote whichever one a later session is on, so one list can
-hold the stacks of several servers. When one does, the Stacks panel grows
-a remote column with the active remote marked `*`, and `space` on a stack
-moves the rest of the screen — instances, snapshots, resources, the
-footer — to that stack's remote, the way `R` does. While a stack isn't on
-the active remote, its Services and Snapshots titles and every
-confirmation for it name its remote. The compose files stay on this
-machine, so the "not on the same host" gotcha at the end of this section
-applies. On a remote with none of the listed stacks, Stacks and Services
-shrink to their titles and the focus starts on Instances; focusing either
-swaps them with Instances, and `gui.collapseStacksElsewhere`
-([docs/Config.md](docs/Config.md#gui)) turns it off.
+On a remote with no listed stacks, Stacks and Services shrink to their
+titles and the focus starts on Instances; focusing either swaps them with
+Instances, and `gui.collapseStacksElsewhere`
+([docs/Config.md](docs/Config.md#gui)) turns it off. The compose files stay
+on this machine, so the "not on the same host" gotcha at the end of this
+section applies when talking to a remote daemon.
 
 A stack's row says how its instances are doing, as one status: theirs when
-they agree, `partial` when they don't, `none` when nothing is deployed,
-`error` when its compose file can't be read, `connecting` while its remote
-is first reached, and `unreachable` when that remote doesn't answer or is
-no longer in the incus CLI's config. The Info tab says why, and for a
-renamed remote `e` fixes the stack. Its keys are the Services panel's
+they agree, `partial` when they don't, `none` when nothing is deployed, and
+`error` when its compose file can't be read. Its keys are the Services panel's
 compose verbs below, run against the whole stack. The Info tab says where
 the stack can be reached, what it's using, and where the daemon has drifted
 from the compose file; the Logs tab stacks every service's logs, and the

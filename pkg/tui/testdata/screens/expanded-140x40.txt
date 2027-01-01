@@ -1,10 +1,10 @@
-╭─[1]─Instances───────────────────────────────╮╭─Info - Logs - Config - Env - Top──────────────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││Remote:       fake                                                                         │
-│web                              running   c…││Project:      default                                                                      │
-│db                               stopped   c…││Name:         a-name-long-enough-to-be-cut-off                                             │
-│                                             ││Status:       running                                                                      │
-│                                             ││Type:         container                                                                    │
-│                                             ││Image:        Alpine 3.22 amd64                                                            │
+╭─[0]─Remotes─────────────────────────────────╮╭─Info - Logs - Config - Env - Top──────────────────────────────────────────────────────────╮
+│* fake                                       ││Remote:       fake                                                                         │
+╰─────────────────────────────────────────────╯│Project:      default                                                                      │
+╭─[1]─Instances───────────────────────────────╮│Name:         a-name-long-enough-to-be-cut-off                                             │
+│a-name-long-enough-to-be-cut-off running   c…││Status:       running                                                                      │
+│web                              running   c…││Type:         container                                                                    │
+│db                               stopped   c…││Image:        Alpine 3.22 amd64                                                            │
 │                                             ││Architecture: x86_64                                                                       │
 │                                             ││IPv4:         192.0.2.144                                                                  │
 │                                             ││Snapshots:    0                                                                            │

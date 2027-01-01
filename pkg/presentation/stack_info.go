@@ -112,10 +112,6 @@ func StackIdentity(stack *commands.ComposeStack, remote, home string, state *Sta
 		return output + line("Status", utils.ColoredString(stack.StatusErr.Error(), color.FgRed))
 	}
 
-	if stack.StatusPending {
-		return output + line("Status", utils.ColoredString(fmt.Sprintf(tr.ConnectingTo, stack.Remote), color.FgYellow))
-	}
-
 	output += line("Status", DisplayRolledUpStatus(guiConfig, stack.Status()))
 	output += line("Services", StackServices(stack))
 

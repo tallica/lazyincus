@@ -126,9 +126,8 @@ func TestBuildChangeStr(t *testing.T) {
 	}))
 }
 
-// A stack on another remote has its images checked through that remote,
-// and the stack and its service say what was found.
-func TestCheckImageUpdatesOfAStackElsewhere(t *testing.T) {
+// Switching to another remote via Remotes lists its stack and checks its images.
+func TestCheckImageUpdatesOfAStackOnSwitchedRemote(t *testing.T) {
 	instance := composeFixture("shop", "api-1", "api")
 	instance.Config = map[string]string{"volatile.base_image": "aaaa"}
 	pve01 := incustest.New(incustest.Server{
@@ -154,8 +153,8 @@ func TestCheckImageUpdatesOfAStackElsewhere(t *testing.T) {
 		return results
 	}
 
-	press(m, "1")
-	require.Equal(t, []string{"pve01"}, m.stackRemotes)
+	press(m, "0", "j")
+	require.Equal(t, "pve01", m.incus.RemoteName())
 	run(m, refresh(m.imageUpdatesFetch(false)))
 
 	assert.Contains(t, asked, commands.UpstreamTarget{Fingerprint: "aaaa", Ref: "ghcr.io/acme/api:1", Architecture: "x86_64", Pinned: "sha256:00"})

@@ -29,6 +29,11 @@ type Server struct {
 	Images    []api.Image
 	Networks  []api.Network
 	Profiles  []api.Profile
+	Pools     []api.StoragePool
+	Metrics   string
+	Resources *api.Resources
+	// MemberMetrics makes it a cluster: GetMetrics by member.
+	MemberMetrics map[string]string
 	// Volumes by storage pool.
 	Volumes map[string][]api.StorageVolume
 	// PoolSpace by pool; VolumeUsage in bytes and VolumeSnapshots by volume
@@ -64,8 +69,8 @@ type Server struct {
 	// NoOCI makes it an Incus 6.0, without the instance_oci extension.
 	NoOCI bool
 
-	// project is what UseProject scoped this copy to.
-	project string
+	// project is what UseProject scoped this copy to, target what UseTarget did.
+	project, target string
 
 	// state is shared by every copy UseProject makes: what a test changes
 	// while the app is running.
@@ -513,9 +518,52 @@ func (s *Server) GetNetworkForwards(network string) ([]api.NetworkForward, error
 	return slices.Clone(s.NetworkForwards[network]), nil
 }
 
+func (s *Server) IsClustered() bool {
+	return len(s.MemberMetrics) > 0
+}
+
+func (s *Server) GetClusterMemberNames() ([]string, error) {
+	if err := s.reachable(); err != nil {
+		return nil, err
+	}
+
+	return slices.Sorted(maps.Keys(s.MemberMetrics)), nil
+}
+
+func (s *Server) UseTarget(name string) incus.InstanceServer {
+	scoped := *s
+	scoped.target = name
+
+	return &scoped
+}
+
+func (s *Server) GetMetrics() (string, error) {
+	if err := s.reachable(); err != nil {
+		return "", err
+	}
+
+	if s.target != "" {
+		return s.MemberMetrics[s.target], nil
+	}
+
+	return s.Metrics, nil
+}
+
+func (s *Server) GetServerResources() (*api.Resources, error) {
+	if err := s.reachable(); err != nil {
+		return nil, err
+	}
+
+	return s.Resources, nil
+}
+
 func (s *Server) GetStoragePools() ([]api.StoragePool, error) {
 	if err := s.reachable(); err != nil {
 		return nil, err
+	}
+
+	if len(s.Pools) > 0 {
+		return slices.Clone(s.Pools), nil
 	}
 
 	names := make([]string, 0, len(s.Volumes))

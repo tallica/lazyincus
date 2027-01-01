@@ -25,21 +25,29 @@ The built-in `local` remote is the daemon's own unix socket, so it only
 works on a Linux host running incusd. Anywhere else, name the remote for
 wherever the daemon actually lives.
 
-Once running, `R` switches to another of the CLI's remotes - the
+Once running, moving the selection in the **Remotes** side panel (`0`), or
+pressing `R`, switches to another of the CLI's remotes - the
 `incus`-protocol ones `incus remote list` shows, so not `images:` or an
 OCI registry. Every panel moves over - to the project you were scoped to,
 if the remote has one by that name, or to all of its projects - and so
 does `INCUS_REMOTE`, so the subprocesses follow. A remote that doesn't
 answer within 10s, or `local` off Linux, as above, leaves you where you
-were, saying why.
+were, saying why - in the Remotes panel on its Info tab, the cursor staying
+on it.
+
+The Remotes panel's main-panel tabs look at the selected remote itself:
+**Info** for its details, **Top** for its instances' CPU, memory, disk and
+processes across all projects (as `incus top --all-projects`), **Monitor**
+for its live event stream (as `incus monitor --all-projects`), and **Storage
+Pools** for its pools and their space usage (as `incus storage list`).
 
 `incus remote switch myserver` works too, and persists — it changes the
-CLI's default for everything, lazyincus included. The flag, the variable
-and `R` are the per-session alternatives, and none writes to the CLI's
-config.
+CLI's default for everything, lazyincus included. The flag, the variable,
+the Remotes panel and `R` are the per-session alternatives, and none writes
+to the CLI's config.
 
-Each compose stack belongs to a remote of its own, whichever one the
-session is on, and `space` on a stack switches to it - see README's
+Each saved compose stack belongs to the remote it was added on, and the
+Stacks panel lists the active remote's stacks - see README's
 [Compose stacks](../README.md#compose-stacks).
 
 ## Adding a remote over TLS
@@ -203,4 +211,3 @@ point assumes the host can reach the guest.
 | `not authorized` on `remote add` | The token was already used or has expired; mint a new one |
 | lazyincus shows a different daemon than `incus` does | `INCUS_REMOTE` and the CLI's default remote disagree |
 | `Can't connect to a local server on a non-Linux system` | The `local` remote is Linux-only; name the daemon's own remote |
-| A stack reads `unreachable`: `no remote "…" in the incus CLI's config` | The remote it was saved for was renamed or removed; `e` on the stack points it at another |

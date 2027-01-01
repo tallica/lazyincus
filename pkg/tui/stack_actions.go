@@ -41,7 +41,7 @@ func (m *Model) stackEdit(stack *commands.ComposeStack) tea.Cmd {
 		return nil
 	}
 
-	initial := commands.StackRef(stack.Remote, commands.ShortenHome(stack.Dir, m.home))
+	initial := commands.ShortenHome(stack.Dir, m.home)
 	m.openTextPrompt(m.tr.EditStackPrompt, m.tr.EditStackHint, initial, func(m *Model, input string) tea.Cmd {
 		return m.saveStackThen(m.tr.SavingStatus, input, stack.Ref())
 	})
@@ -77,15 +77,10 @@ func (m *Model) saveStack(input, replacing string) (string, error) {
 		return "", err
 	}
 
-	remote, path := commands.SplitStackInput(input, func(name string) bool {
-		return name == m.incus.RemoteName() || m.remotes.known(name)
-	})
-	// Pinned to where it was added, so a session on another remote never runs its verbs there.
-	if remote == "" {
-		remote = m.incus.RemoteName()
-	}
+	// Pinned to the session's remote, so another remote never runs its verbs there.
+	remote := m.incus.RemoteName()
 
-	dir, err := commands.ResolveStackDir(path, cwd, m.home)
+	dir, err := commands.ResolveStackDir(input, cwd, m.home)
 	if err != nil {
 		return "", err
 	}
@@ -105,7 +100,7 @@ func (m *Model) saveStack(input, replacing string) (string, error) {
 	}
 
 	if slices.Contains(state.Stacks, ref) || (m.onSessionRemote(remote) && m.isLocalStack(dir)) {
-		return "", fmt.Errorf(m.tr.StackAlreadyListed, ref)
+		return "", fmt.Errorf(m.tr.StackAlreadyListed, dir)
 	}
 
 	stack := m.loadStack(dir)
@@ -120,7 +115,7 @@ func (m *Model) saveStack(input, replacing string) (string, error) {
 
 	if err := save(ref); err != nil {
 		if errors.Is(err, config.ErrStackListed) {
-			return "", fmt.Errorf(m.tr.StackAlreadyListed, ref)
+			return "", fmt.Errorf(m.tr.StackAlreadyListed, dir)
 		}
 
 		return "", err
@@ -232,29 +227,4 @@ func (m *Model) stackCopy(stack *commands.ComposeStack) tea.Cmd {
 	m.copyMenu(values...)
 
 	return nil
-}
-
-// stackSwitchRemote is space on Stacks: the rest of the screen to the
-// stack's remote, the way `R` would. One already there has nowhere to go.
-func (m *Model) stackSwitchRemote(stack *commands.ComposeStack) tea.Cmd {
-	if m.onSessionRemote(stack.Remote) {
-		return nil
-	}
-
-	return m.stackSwitchRemoteThen(stack, func() tea.Cmd { return nil })
-}
-
-// stackSwitchRemoteThen is stackSwitchRemote with then run once the panels
-// are on the stack's remote, or straight away when they already are.
-func (m *Model) stackSwitchRemoteThen(stack *commands.ComposeStack, then func() tea.Cmd) tea.Cmd {
-	if m.onSessionRemote(stack.Remote) {
-		return then()
-	}
-
-	if !m.remotes.known(stack.Remote) {
-		m.openError(m.unknownRemote(stack.Remote).Error())
-		return nil
-	}
-
-	return m.switchToRemoteThen(stack.Remote, then)
 }

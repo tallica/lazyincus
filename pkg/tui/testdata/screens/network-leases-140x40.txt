@@ -1,10 +1,17 @@
-╭─[1]─Instances───────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
-│a-name-long-enough-to-be-cut-off running   c…││HOSTNAME    IPV4       TYPE    MAC               IPV6                                      │
-│web                              running   c…││incusbr0.gw 192.0.2.1  gateway                                                             │
-│db                               stopped   c…││web         192.0.2.10 dynamic 10:66:6a:00:00:10 2001:db8::10                              │
+╭─[0]─Remotes─────────────────────────────────╮╭─Leases - State - ACLs - Forwards - Config─────────────────────────────────────────────────╮
+│* fake                                       ││HOSTNAME    IPV4       TYPE    MAC               IPV6                                      │
+│                                             ││incusbr0.gw 192.0.2.1  gateway                                                             │
+│                                             ││web         192.0.2.10 dynamic 10:66:6a:00:00:10 2001:db8::10                              │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
+│                                             ││                                                                                           │
+│                                             ││                                                                                           │
+╰─────────────────────────────────────────────╯│                                                                                           │
+╭─[1]─Instances───────────────────────────────╮│                                                                                           │
+│a-name-long-enough-to-be-cut-off running   c…││                                                                                           │
+│web                              running   c…││                                                                                           │
+│db                               stopped   c…││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
@@ -20,16 +27,9 @@
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 ╰─────────────────────────────────────────────╯│                                                                                           │
 ╭─[3]─Images - Volumes - Networks - Profiles──╮│                                                                                           │
 │incusbr0 bridge managed 0                    ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
-│                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
 │                                             ││                                                                                           │
