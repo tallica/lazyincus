@@ -10,8 +10,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/cvt"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
 	"github.com/rs/zerolog"
 	"github.com/tallica/lazyincus/e2e/internal/harness"
 	"github.com/tallica/lazyincus/pkg/i18n"
@@ -21,7 +21,7 @@ import (
 // live is the whole program on a terminal emulator: the event stream, pollers
 // and tickers run as they do for a user, which the headless model turns off.
 type live struct {
-	term *vt.SafeEmulator
+	term *cvt.SafeEmulator
 }
 
 func runLive(t *testing.T, run *harness.Run) *live {
@@ -29,7 +29,7 @@ func runLive(t *testing.T, run *harness.Run) *live {
 
 	const width, height = 140, 40
 
-	term := vt.NewSafeEmulator(width, height)
+	term := cvt.NewSafeEmulator(width, height)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 
@@ -130,9 +130,9 @@ func (o onlcr) Write(p []byte) (int, error) {
 
 func (l *live) screen() string { return ansi.Strip(l.term.Render()) }
 
-var liveKeys = map[string]vt.KeyPressEvent{
+var liveKeys = map[string]cvt.KeyPressEvent{
 	"enter": {Code: tea.KeyEnter}, "esc": {Code: tea.KeyEscape},
-	"ctrl+p": {Code: 'p', Mod: vt.ModCtrl}, "ctrl+u": {Code: 'u', Mod: vt.ModCtrl},
+	"ctrl+p": {Code: 'p', Mod: cvt.ModCtrl}, "ctrl+u": {Code: 'u', Mod: cvt.ModCtrl},
 }
 
 // press sends keys by name, as the headless Press takes them; anything else is typed.

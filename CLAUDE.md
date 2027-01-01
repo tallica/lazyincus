@@ -31,7 +31,7 @@ verbs are exercised for real, and with a VM alongside the containers.
 
 - Module: `github.com/tallica/lazyincus`
 - Go: 1.27
-- Incus client: `github.com/lxc/incus/v7` (client at `v7.7.0`)
+- Incus client: `github.com/lxc/incus/v7` (client at `v7.8.0`)
 - TUI: Bubble Tea v2 (`charm.land/bubbletea/v2`) with `bubbles` and
   `lipgloss`. The borders, tab strips and scrolling panes are drawn by
   hand in `pkg/tui`; layout rectangles come from lazycore's `boxlayout`.
@@ -237,7 +237,7 @@ and THIRD_PARTY_NOTICES.md; `make vet` and `make lint` cover it, `make
 test` doesn't. `e2e/daemon` checks the facts docs/Incus.md states against
 a real daemon, one test each, named after the entry; `e2e/tui` drives the
 model over one, through `tui.Headless`, reading the screen as the screen
-tests do, and runs the whole program on an `x/vt` emulator for what only
+tests do, and runs the whole program on a `cvt` emulator for what only
 its event stream and pollers show. `make e2e` runs both on the remote
 `LAZYINCUS_E2E_REMOTE` names, which must also be a line of
 `~/.config/lazyincus/e2e-remotes`; without the variable everything skips,
