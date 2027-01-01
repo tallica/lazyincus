@@ -53,6 +53,29 @@ func TestComposeRecreateArgs(t *testing.T) {
 	assert.Equal(t, []string{"up", "--recreate", "--pull", "always", "--detach"}, composeRecreateArgs("always"))
 }
 
+func TestUpBuildsOnlyWithAComposeThatBuildsFirst(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  bool
+		want []string
+	}{
+		{"builds first", false, []string{"incus-compose", "up", "--detach", "--build"}},
+		{"deletes first", true, []string{"incus-compose", "up", "--detach"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, ran, _ := composeModel(t, options{oldCompose: tc.old})
+
+			press(m, "u")
+			require.Len(t, *ran, 1)
+			assert.Equal(t, tc.want, (*ran)[0].Args)
+
+			press(m, "2", "u")
+			require.Len(t, *ran, 2)
+			assert.Equal(t, append(tc.want, "web"), (*ran)[1].Args)
+		})
+	}
+}
+
 func TestComposeCmdNarrowsToTheServiceOnItsRemote(t *testing.T) {
 	m := newTestModel(t, options{})
 

@@ -319,10 +319,13 @@ always meant.
 What the keys run on a service's own row, each of them `incus-compose
 <verb> <service>`:
 
-- `u` — `up --detach`, which recreates what's marked `↻`; `U` asks
-  for `up --recreate` with `--pull never` or `--pull always`, to recreate
-  all of it or pick up an image its tag now resolves to (it confirms
-  first)
+- `u` — `up --detach`, which recreates what's marked `↻`. With
+  incus-compose 1.6 or newer it adds `--build`, which rebuilds the images
+  the compose file builds (needing buildah, podman or docker) and recreates
+  what runs a changed one; an older incus-compose would delete those
+  services before building. `U` asks for `up --recreate` with `--pull
+  never` or `--pull always`, to recreate all of it or pick up an image its
+  tag now resolves to (it confirms first)
 - `S`, `s`, `r` — `start`, `stop`, `restart`; `s` confirms. When a
   service it depends on is stopped, `S` asks whether to start it along with
   them (`start --with-deps`) or alone — incus-compose's `start` leaves

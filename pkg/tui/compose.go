@@ -113,9 +113,17 @@ func composeVerb(confirm string, args ...string) func(*Model, composeTarget) tea
 	}
 }
 
+// composeUpBuildsMsg is ComposeBuildsBeforeRecreating's answer.
+type composeUpBuildsMsg bool
+
 // composeUp is `up --detach`: attached, `up` would tail every service's logs.
 func composeUp(m *Model, target composeTarget) tea.Cmd {
-	return m.composeRun(target, "up", "--detach")
+	args := []string{"up", "--detach"}
+	if m.composeUpBuilds {
+		args = append(args, "--build")
+	}
+
+	return m.composeRun(target, args...)
 }
 
 func composeRecreateArgs(pull string) []string {

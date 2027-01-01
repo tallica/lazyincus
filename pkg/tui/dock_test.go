@@ -98,12 +98,12 @@ func TestUpRunsInTheDockAndRefreshesWhenItEnds(t *testing.T) {
 	press(m, "u")
 
 	require.Len(t, *procs, 1)
-	assert.Equal(t, []string{"up", "--detach"}, (*procs)[0].cmd.Args[len((*procs)[0].cmd.Args)-2:])
+	assert.Equal(t, []string{"up", "--detach", "--build"}, (*procs)[0].cmd.Args[len((*procs)[0].cmd.Args)-3:])
 	assert.Equal(t, stacksView, m.currentView(), "the focus stays where it was")
 	tab := m.activeTab()
 	require.NotNil(t, tab)
 	assert.Contains(t, dockText(m), "up default")
-	assert.Contains(t, dockText(m), "+ incus-compose up --detach")
+	assert.Contains(t, dockText(m), "+ incus-compose up --detach --build")
 	assert.Contains(t, dockText(m), "running 0:00")
 
 	(*procs)[0].emit("create network default_default: done\n")
@@ -775,7 +775,7 @@ func TestDockScreens(t *testing.T) {
 	failed := exec.Command("sh", "-c", "exit 1").Run()
 	up := func(t *testing.T, m *Model) {
 		t.Helper()
-		dockScreenRun(t, m, "up shop", []string{"up", "--detach"},
+		dockScreenRun(t, m, "up shop", []string{"up", "--detach", "--build"},
 			"create network shop_default: done\ncreate instance shop-web-1: done\nstart instance shop-web-1: done\n", nil)
 	}
 	build := func(t *testing.T, m *Model) {
@@ -803,7 +803,7 @@ func TestDockScreens(t *testing.T) {
 				func(t *testing.T, m *Model) {
 					t.Helper()
 					for _, name := range []string{"storefront", "warehouse", "accounting", "monitoring"} {
-						dockScreenRun(t, m, "up "+name, []string{"up", "--detach"}, "", nil)
+						dockScreenRun(t, m, "up "+name, []string{"up", "--detach", "--build"}, "", nil)
 					}
 				},
 				build,
@@ -866,7 +866,7 @@ func TestRRunsAFinishedTabAgainInItsPlace(t *testing.T) {
 
 	press(m, "r")
 	require.Len(t, m.popups, 1)
-	assert.Contains(t, ansi.Strip(m.popups[0].message), "Run `incus-compose up --detach` again? Stack default, on "+m.incus.RemoteName())
+	assert.Contains(t, ansi.Strip(m.popups[0].message), "Run `incus-compose up --detach --build` again? Stack default, on "+m.incus.RemoteName())
 	require.Len(t, *procs, 1)
 
 	press(m, "y")
@@ -1058,7 +1058,7 @@ func switcherModel(t *testing.T) *Model {
 	t.Helper()
 
 	m := start(t, options{fixture: true, configure: dockConfig}, 140, 40)
-	dockScreenRun(t, m, "up shop", []string{"up", "--detach"}, "", nil)
+	dockScreenRun(t, m, "up shop", []string{"up", "--detach", "--build"}, "", nil)
 	dockScreenRun(t, m, "build web", []string{"build", "web"}, "", exec.Command("sh", "-c", "exit 1").Run())
 	dockScreenRun(t, m, "restart shop", []string{"restart"}, "", nil)
 
@@ -1084,7 +1084,7 @@ func TestTListsTheDocksTabsWithStatusAndCommand(t *testing.T) {
 	shown := popupText(m)
 	assert.Regexp(t, `✓ 0:41 +restart shop +restart `, shown)
 	assert.Regexp(t, `✗ exit 1 +build web +build web `, shown)
-	assert.Regexp(t, `✓ 0:41 +up shop +up --detach `, shown)
+	assert.Regexp(t, `✓ 0:41 +up shop +up --detach --build `, shown)
 	assert.Equal(t, []string{"restart shop", "build web", "up shop"}, switcherTitles(m))
 	assert.Equal(t, "build web", ansi.Strip(m.topMenu().selectedItem().labelColumns[1]), "the tab on show is preselected")
 	assert.Contains(t, screen(m)[39], "go to: ")

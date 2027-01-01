@@ -68,6 +68,10 @@ type Model struct {
 	spinning   bool
 
 	composeAvailable bool
+	// composeUpBuilds is whether `u` passes --build, false until incus-compose's version is read.
+	composeUpBuilds bool
+	// readComposeUpBuilds asks incus-compose its version; tests stand in for it.
+	readComposeUpBuilds func() bool
 	// localStackDir and localStackExplicit are where the local stack comes from, set once.
 	localStackDir      string
 	localStackExplicit bool
@@ -194,6 +198,7 @@ func NewModel(incus *commands.IncusCommand, osCommand *commands.OSCommand, tr *i
 	m.home, _ = os.UserHomeDir()
 	m.localStackDir, m.localStackExplicit = localStackDir()
 	m.loadStack = incus.LoadComposeStack
+	m.readComposeUpBuilds = incus.ComposeBuildsBeforeRecreating
 	m.loadBackups = (*commands.IncusCommand).ComposeBackups
 	m.stackCache = &stackCache{}
 	m.composeState = &composeHolder{}
@@ -272,6 +277,10 @@ func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{m.refreshAll(), m.pollers(), tea.RequestBackgroundColor}
 	if m.cfg.UserConfig.Gui.CheckImageUpdatesOnStart {
 		cmds = append(cmds, refreshQuiet(nil, m.imageUpdatesFetch(false)))
+	}
+	if m.composeAvailable {
+		read := m.readComposeUpBuilds
+		cmds = append(cmds, func() tea.Msg { return composeUpBuildsMsg(read()) })
 	}
 	if m.streamEvents {
 		cmds = append(cmds, m.listen(), m.receive())
@@ -370,6 +379,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		l := m.incus.NewListing()
 
 		return refreshQuiet(nil, m.fetchStacks(l), m.fetchServices(l))
+
+	case composeUpBuildsMsg:
+		m.composeUpBuilds = bool(msg)
 
 	case pollMsg:
 		return m.pollInstances()
